@@ -233,15 +233,24 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: AppColors.white,
                                   minimumSize: const Size.fromHeight(48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
                                   shape: const StadiumBorder(),
                                   side: BorderSide(color: primary, width: 1.6),
                                 ),
-                                child: Text(
-                                  'Snooze 10 min',
-                                  style: TextStyle(
-                                    color: primary,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Snooze 10 min',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -253,15 +262,24 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: AppColors.white,
                                   minimumSize: const Size.fromHeight(48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
                                   shape: const StadiumBorder(),
                                   side: BorderSide(color: primary, width: 1.6),
                                 ),
-                                child: Text(
-                                  'Skip dose',
-                                  style: TextStyle(
-                                    color: primary,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Skip dose',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),

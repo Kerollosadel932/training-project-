@@ -262,17 +262,26 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                         style: OutlinedButton.styleFrom(
                                           minimumSize:
                                               const Size.fromHeight(46),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
                                           shape: const StadiumBorder(),
                                           side: BorderSide(
                                             color: navy,
                                             width: 1.5,
                                           ),
                                         ),
-                                        child: Text(
-                                          'Cancel',
-                                          style: TextStyle(
-                                            color: navy,
-                                            fontWeight: FontWeight.w700,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            'Cancel',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: TextStyle(
+                                              color: navy,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -287,6 +296,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                           foregroundColor: AppColors.white,
                                           minimumSize:
                                               const Size.fromHeight(46),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
                                           shape: const StadiumBorder(),
                                         ),
                                         child: _sendingSos
@@ -299,10 +311,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                                   color: AppColors.white,
                                                 ),
                                               )
-                                            : const Text(
-                                                'Confirm',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w700,
+                                            : const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'Confirm',
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  softWrap: false,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                                 ),
                                               ),
                                       ),

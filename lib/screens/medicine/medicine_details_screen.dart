@@ -249,15 +249,24 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: AppColors.white,
                                   minimumSize: const Size.fromHeight(48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
                                   shape: const StadiumBorder(),
                                   side: BorderSide(color: primary, width: 1.6),
                                 ),
-                                child: Text(
-                                  'Edit',
-                                  style: TextStyle(
-                                    color: primary,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Edit',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -269,18 +278,27 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: AppColors.white,
                                   minimumSize: const Size.fromHeight(48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
                                   shape: const StadiumBorder(),
                                   side: const BorderSide(
                                     color: AppColors.red,
                                     width: 1.6,
                                   ),
                                 ),
-                                child: const Text(
-                                  'Delete',
-                                  style: TextStyle(
-                                    color: AppColors.red,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+                                child: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Delete',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: AppColors.red,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),

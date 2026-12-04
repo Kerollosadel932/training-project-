@@ -295,14 +295,24 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(26),
                                   ),
-                                  child: Text(
-                                    freq.label,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color:
-                                          selected ? AppColors.white : navy,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        freq.label,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        style: TextStyle(
+                                          color:
+                                              selected ? AppColors.white : navy,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -368,42 +378,61 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     Row(
                       children: [
                         Expanded(
+                          flex: 2,
                           child: OutlinedButton(
                             onPressed: () => Navigator.maybePop(context),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: AppColors.white,
                               foregroundColor: navy,
                               minimumSize: const Size.fromHeight(50),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               shape: const StadiumBorder(),
                               side: BorderSide(color: navy, width: 1.5),
                             ),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                color: navy,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 16,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Cancel',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: navy,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          flex: 2,
+                          flex: 3,
                           child: ElevatedButton(
                             onPressed: _save,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.yellow,
                               foregroundColor: AppColors.navy,
                               minimumSize: const Size.fromHeight(50),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               shape: const StadiumBorder(),
                             ),
-                            child: const Text(
-                              'Save Medicine',
-                              style: TextStyle(
-                                color: AppColors.navy,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 17,
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Save Medicine',
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  color: AppColors.navy,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 17,
+                                ),
                               ),
                             ),
                           ),

@@ -223,6 +223,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           style: OutlinedButton.styleFrom(
                             backgroundColor: AppColors.white,
                             minimumSize: const Size.fromHeight(54),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -257,6 +258,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           style: OutlinedButton.styleFrom(
                             backgroundColor: AppColors.white,
                             minimumSize: const Size.fromHeight(54),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -287,6 +289,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           style: OutlinedButton.styleFrom(
                             backgroundColor: AppColors.white,
                             minimumSize: const Size.fromHeight(54),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),

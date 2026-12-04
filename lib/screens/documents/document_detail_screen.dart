@@ -246,17 +246,26 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                           style: OutlinedButton.styleFrom(
                                             minimumSize:
                                                 const Size.fromHeight(44),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                            ),
                                             shape: const StadiumBorder(),
                                             side: BorderSide(
                                               color: primary,
                                               width: 1.5,
                                             ),
                                           ),
-                                          child: Text(
-                                            'Rename',
-                                            style: TextStyle(
-                                              color: primary,
-                                              fontWeight: FontWeight.w700,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              'Rename',
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              style: TextStyle(
+                                                color: primary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -268,17 +277,26 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                           style: OutlinedButton.styleFrom(
                                             minimumSize:
                                                 const Size.fromHeight(44),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                            ),
                                             shape: const StadiumBorder(),
                                             side: const BorderSide(
                                               color: AppColors.red,
                                               width: 1.5,
                                             ),
                                           ),
-                                          child: const Text(
-                                            'Delete Document',
-                                            style: TextStyle(
-                                              color: AppColors.red,
-                                              fontWeight: FontWeight.w700,
+                                          child: const FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              'Delete Document',
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              style: TextStyle(
+                                                color: AppColors.red,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
                                         ),

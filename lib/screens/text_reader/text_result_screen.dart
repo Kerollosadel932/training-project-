@@ -240,18 +240,27 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   style: OutlinedButton.styleFrom(
                                     backgroundColor: AppColors.white,
                                     minimumSize: const Size.fromHeight(52),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
                                     side:
                                         BorderSide(color: primary, width: 1.5),
                                   ),
-                                  child: Text(
-                                    AppStrings.readAnother,
-                                    style: TextStyle(
-                                      color: navy,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      AppStrings.readAnother,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        color: navy,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
                                     ),
                                   ),
                                 ),
