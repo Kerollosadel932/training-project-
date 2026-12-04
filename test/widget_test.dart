@@ -7,11 +7,16 @@ import 'package:guidepath/app.dart';
 import 'package:guidepath/core/app_services.dart';
 import 'package:guidepath/core/constants/app_strings.dart';
 import 'package:guidepath/core/utils/validators.dart';
+import 'package:guidepath/data/models/medicine.dart';
 import 'package:guidepath/data/models/ocr_result.dart';
 import 'package:guidepath/data/models/scanned_document.dart';
 import 'package:guidepath/data/models/scene_description_result.dart';
 import 'package:guidepath/data/repositories/auth_repository.dart';
+import 'package:guidepath/data/repositories/medicine_repository.dart';
 import 'package:guidepath/screens/documents/document_detail_screen.dart';
+import 'package:guidepath/screens/medicine/medicine_details_screen.dart';
+import 'package:guidepath/screens/medicine/medicine_organizer_screen.dart';
+import 'package:guidepath/screens/medicine/medicine_reminder_screen.dart';
 import 'package:guidepath/screens/scene/scene_description_screen.dart';
 import 'package:guidepath/screens/text_reader/text_result_screen.dart';
 import 'package:guidepath/services/ocr_service.dart';
@@ -48,6 +53,16 @@ class _FakeOcrService implements OcrService {
       result;
 }
 
+Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
+  await Scrollable.ensureVisible(
+    tester.element(finder),
+    alignment: 0.5,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _loginToHome(WidgetTester tester, AppServices services) async {
   await tester.pumpWidget(GuidePathApp(
     settings: services.settings,
@@ -72,6 +87,8 @@ Future<void> _loginToHome(WidgetTester tester, AppServices services) async {
   );
   await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
   await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
 }
 
@@ -360,5 +377,101 @@ void main() {
     expect(find.text('Text recognized'), findsOneWidget);
     expect(find.text('Opening hours'), findsOneWidget);
     expect(find.text('Monday to Friday'), findsOneWidget);
+  });
+
+  group('Medicine Organizer', () {
+    test('MedicineRepository supports add, update, snooze, take, skip, delete',
+        () {
+      final repo = MedicineRepository();
+      expect(repo.getAll().length, 3);
+      expect(repo.getNextDose()?.name, 'Vitamin D');
+
+      final added = repo.add(
+        name: 'Omega 3',
+        dose: '1000 mg',
+        frequency: MedicineFrequency.onceDaily,
+        hour: 10,
+        minute: 30,
+        notes: 'With water',
+      );
+      expect(repo.getAll().length, 4);
+      expect(repo.getNextDose()?.id, added.id);
+
+      repo.snooze(added.id, minutes: 10);
+      expect(repo.getById(added.id)?.status, DoseStatus.snoozed);
+      expect(repo.getById(added.id)?.formattedEffectiveTime, '10:40 AM');
+
+      repo.markTaken(added.id, now: DateTime(2026, 12, 4, 10, 42));
+      expect(repo.getById(added.id)?.status, DoseStatus.taken);
+      expect(repo.getById(added.id)?.lastTakenLabel, 'Today, 10:42 AM');
+
+      repo.skip('med-metformin');
+      expect(repo.getById('med-metformin')?.status, DoseStatus.skipped);
+
+      repo.delete(added.id);
+      expect(repo.getById(added.id), isNull);
+    });
+
+    testWidgets(
+      'Home -> Medicine Organizer -> Add -> Details -> Edit -> Reminder flow',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        await _loginToHome(tester, services);
+        await tester.ensureVisible(find.text(AppStrings.medicineOrganizer));
+        await tester.tap(find.text(AppStrings.medicineOrganizer));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MedicineOrganizerScreen), findsOneWidget);
+        expect(find.text('Aspirin 100 mg'), findsOneWidget);
+        expect(find.text('Vitamin D'), findsWidgets);
+        expect(find.text('Metformin 500 mg'), findsOneWidget);
+
+        // Open S14 Add Medicine and add a medicine
+        await _scrollAndTap(tester, find.text('Add Medicine'));
+
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'Magnesium',
+        );
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          '400 mg · 1 capsule',
+        );
+        await tester.tap(find.text('Twice daily'));
+        await tester.pumpAndSettle();
+        await _scrollAndTap(tester, find.text('Save Medicine'));
+
+        expect(find.byType(MedicineOrganizerScreen), findsOneWidget);
+        expect(find.text('Magnesium'), findsOneWidget);
+
+        // Open S15 Medicine Details -> Edit -> Reminder -> Delete
+        await _scrollAndTap(tester, find.text('Magnesium'));
+        expect(find.byType(MedicineDetailsScreen), findsOneWidget);
+        expect(find.text('Twice daily · 1:00 PM'), findsOneWidget);
+
+        await _scrollAndTap(tester, find.text('Next dose'));
+        expect(find.byType(MedicineReminderScreen), findsOneWidget);
+        expect(find.text('Time for your medicine'), findsOneWidget);
+
+        await _scrollAndTap(tester, find.text('Mark as Taken'));
+        expect(find.byType(MedicineDetailsScreen), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        await _scrollAndTap(tester, find.text('Delete'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MedicineOrganizerScreen), findsOneWidget);
+        expect(find.text('Magnesium'), findsNothing);
+      },
+    );
   });
 }

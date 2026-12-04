@@ -4,6 +4,7 @@ import 'package:settings_screen/main.dart' show AppSettings;
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/document_repository.dart';
 import '../data/repositories/emergency_repository.dart';
+import '../data/repositories/medicine_repository.dart';
 import '../services/emergency_service.dart';
 import '../services/ocr_service.dart';
 import '../services/tts_service.dart';
@@ -18,9 +19,11 @@ class AppServices {
     this.emergencyRepository = const EmergencyRepository(),
     this.emergencyService = const EmergencyService(),
     this.documentRepository = const DocumentRepository(),
+    MedicineRepository? medicineRepository,
     this.settings,
   })  : vision = vision ?? ConfigurableVisionService(),
-        ocr = ocr ?? createOcrService();
+        ocr = ocr ?? createOcrService(),
+        medicineRepository = medicineRepository ?? MedicineRepository();
 
   final TtsService tts;
   final AuthService auth;
@@ -29,6 +32,7 @@ class AppServices {
   final EmergencyRepository emergencyRepository;
   final EmergencyService emergencyService;
   final DocumentRepository documentRepository;
+  final MedicineRepository medicineRepository;
   AppSettings? settings;
 }
 

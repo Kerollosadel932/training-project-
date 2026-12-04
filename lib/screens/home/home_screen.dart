@@ -198,6 +198,17 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _OutlinedActionButton(
+                    label: AppStrings.medicineOrganizer,
+                    icon: Icons.medication_outlined,
+                    borderColor: primary,
+                    foregroundColor: navy,
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.medicineOrganizer,
+                    ),
+                  ),
                   const SizedBox(height: 18),
                   const SafetyBanner(
                     message: AppStrings.homeSafetyNotice,

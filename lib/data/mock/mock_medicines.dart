@@ -1,0 +1,40 @@
+import '../models/medicine.dart';
+
+final List<Medicine> mockMedicines = [
+  Medicine(
+    id: 'med-aspirin',
+    name: 'Aspirin 100 mg',
+    dose: '1 tablet',
+    frequency: MedicineFrequency.onceDaily,
+    hour: 8,
+    minute: 0,
+    notes: 'Take after breakfast',
+    addedAt: DateTime(2026, 11, 28),
+    status: DoseStatus.taken,
+    lastTakenLabel: 'Today, 8:00 AM',
+  ),
+  Medicine(
+    id: 'med-vitamin-d',
+    name: 'Vitamin D',
+    dose: '1000 IU · 1 capsule',
+    frequency: MedicineFrequency.onceDaily,
+    hour: 13,
+    minute: 0,
+    notes: 'Take with lunch',
+    addedAt: DateTime(2026, 12, 1),
+    status: DoseStatus.upcoming,
+    lastTakenLabel: 'Yesterday, 1:05 PM',
+  ),
+  Medicine(
+    id: 'med-metformin',
+    name: 'Metformin 500 mg',
+    dose: '1 tablet',
+    frequency: MedicineFrequency.twiceDaily,
+    hour: 20,
+    minute: 0,
+    notes: 'Take with dinner',
+    addedAt: DateTime(2026, 11, 30),
+    status: DoseStatus.upcoming,
+    lastTakenLabel: 'Yesterday, 8:10 PM',
+  ),
+];

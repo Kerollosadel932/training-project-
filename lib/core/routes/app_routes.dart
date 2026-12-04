@@ -10,6 +10,10 @@ import '../../screens/documents/document_manager_screen.dart';
 import '../../screens/emergency/emergency_screen.dart';
 import '../../screens/help/help_screen.dart';
 import '../../screens/home/home_screen.dart';
+import '../../screens/medicine/add_edit_medicine_screen.dart';
+import '../../screens/medicine/medicine_details_screen.dart';
+import '../../screens/medicine/medicine_organizer_screen.dart';
+import '../../screens/medicine/medicine_reminder_screen.dart';
 import '../../screens/scene/scene_capture_screen.dart';
 import '../../screens/scene/scene_description_screen.dart';
 import '../../screens/splash/splash_screen.dart';
@@ -32,6 +36,10 @@ class AppRoutes {
   static const String documentDetail = '/document-detail';
   static const String settings = '/settings';
   static const String help = '/help';
+  static const String medicineOrganizer = '/medicine-organizer';
+  static const String addMedicine = '/add-medicine';
+  static const String medicineDetails = '/medicine-details';
+  static const String medicineReminder = '/medicine-reminder';
 
   static Map<String, WidgetBuilder> get routes => buildRoutes();
 
@@ -64,5 +72,18 @@ class AppRoutes {
             ? (_) => SettingsScreen(settings: appSettings)
             : (fallbackSettingsBuilder ?? (_) => const SizedBox.shrink()),
         help: (_) => const HelpScreen(),
+        medicineOrganizer: (_) => const MedicineOrganizerScreen(),
+        addMedicine: (context) => AddEditMedicineScreen(
+              medicineId:
+                  ModalRoute.of(context)?.settings.arguments as String?,
+            ),
+        medicineDetails: (context) => MedicineDetailsScreen(
+              medicineId:
+                  ModalRoute.of(context)?.settings.arguments as String?,
+            ),
+        medicineReminder: (context) => MedicineReminderScreen(
+              medicineId:
+                  ModalRoute.of(context)?.settings.arguments as String?,
+            ),
       };
 }
