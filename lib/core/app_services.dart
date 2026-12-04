@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:settings_screen/main.dart' show AppSettings;
 
+import '../data/repositories/audio_library_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/document_repository.dart';
 import '../data/repositories/emergency_repository.dart';
@@ -20,10 +21,13 @@ class AppServices {
     this.emergencyService = const EmergencyService(),
     this.documentRepository = const DocumentRepository(),
     MedicineRepository? medicineRepository,
+    AudioLibraryRepository? audioLibraryRepository,
     this.settings,
   })  : vision = vision ?? ConfigurableVisionService(),
         ocr = ocr ?? createOcrService(),
-        medicineRepository = medicineRepository ?? MedicineRepository();
+        medicineRepository = medicineRepository ?? MedicineRepository(),
+        audioLibraryRepository =
+            audioLibraryRepository ?? AudioLibraryRepository();
 
   final TtsService tts;
   final AuthService auth;
@@ -33,6 +37,7 @@ class AppServices {
   final EmergencyService emergencyService;
   final DocumentRepository documentRepository;
   final MedicineRepository medicineRepository;
+  final AudioLibraryRepository audioLibraryRepository;
   AppSettings? settings;
 }
 

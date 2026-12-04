@@ -37,10 +37,11 @@ class AppStrings {
   static const String emergencyAssistance = 'Emergency Assistance';
   static const String documentManager = 'Document Manager';
   static const String medicineOrganizer = 'Medicine Organizer';
+  static const String audioLibrary = 'Audio Library';
   static const String homeSafetyNotice =
       'SightPath can make mistakes. Do not rely on it for safety, navigation or crossing roads.';
   static const String welcomeSpokenMessage =
-      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Settings, Help, Emergency Assistance, Document Manager, or Medicine Organizer.';
+      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Settings, Help, Emergency Assistance, Document Manager, Medicine Organizer, or Audio Library.';
 
   // S2/S3/S4
   static const String flashOff = 'Flash Off';

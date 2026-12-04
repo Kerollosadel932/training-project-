@@ -1,0 +1,246 @@
+import '../models/audio_book.dart';
+
+const List<AudioBook> mockAudioBooks = [
+  AudioBook(
+    id: 'book-quiet-garden',
+    title: 'The Quiet Garden',
+    author: 'Nadia El-Masry',
+    category: AudioCategory.novels,
+    durationLabel: '5 h 20 min',
+    coverColorValue: 0xFF0B3C8F,
+    currentChapter: 4,
+    totalChapters: 12,
+    remainingLabel: '23 min left',
+    progress: 0.58,
+    isFavorite: false,
+    isRecentlyPlayed: true,
+    chapters: [
+      AudioChapter(
+        title: 'Morning by the Courtyard',
+        durationLabel: '24 min',
+        lines: [
+          'Chapter 1. Morning by the Courtyard.',
+          'Early sunlight drifted across the stone tiles as the jasmine vines stirred in the breeze.',
+          'Layla opened the wooden shutters and listened to the quiet hum of the neighborhood waking up.',
+        ],
+      ),
+      AudioChapter(
+        title: 'Letters Under the Fig Tree',
+        durationLabel: '26 min',
+        lines: [
+          'Chapter 2. Letters Under the Fig Tree.',
+          'Inside the cedar box rested three folded envelopes tied with faded blue ribbon.',
+          'Each page carried memories of summers spent tending herbs and citrus trees.',
+        ],
+      ),
+      AudioChapter(
+        title: 'Footsteps on Gravel',
+        durationLabel: '25 min',
+        lines: [
+          'Chapter 3. Footsteps on Gravel.',
+          'A gentle knock at the garden gate interrupted the afternoon stillness.',
+          'Old friends had returned with stories from across the river.',
+        ],
+      ),
+      AudioChapter(
+        title: 'Rain on the Glasshouse',
+        durationLabel: '23 min',
+        lines: [
+          'Chapter 4. Rain on the Glasshouse.',
+          'Cool drops tapped steadily against the arched glass roof while tea steeped on the table.',
+          'In the shelter of the garden, every sound felt clear, unhurried, and full of calm.',
+          'By dusk, the clouds parted to reveal silver light over the courtyard.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-sunrise-nile',
+    title: 'Sunrise on the Nile',
+    author: 'Karim Fahmy',
+    category: AudioCategory.novels,
+    durationLabel: '9 h 40 min',
+    coverColorValue: 0xFF0B6870,
+    currentChapter: 1,
+    totalChapters: 16,
+    remainingLabel: '9 h 40 min left',
+    progress: 0.08,
+    isFavorite: true,
+    chapters: [
+      AudioChapter(
+        title: 'Boats at Dawn',
+        durationLabel: '34 min',
+        lines: [
+          'Chapter 1. Boats at Dawn.',
+          'Before the city streets grew loud, wooden feluccas glided past the limestone banks.',
+          'Tariq stood on the pier, breathing in the crisp river air and listening to distant oars.',
+        ],
+      ),
+      AudioChapter(
+        title: 'The Bookshop on Zamalek',
+        durationLabel: '36 min',
+        lines: [
+          'Chapter 2. The Bookshop on Zamalek.',
+          'Shelves of poetry and travel journals lined the narrow room from floor to ceiling.',
+          'A single brass lamp warmed the counter where travelers exchanged tales.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-calm-mind',
+    title: 'Calm Mind, Steady Steps',
+    author: 'Dr. Laila Mansour',
+    category: AudioCategory.healthWellness,
+    durationLabel: '3 h 15 min',
+    coverColorValue: 0xFFFFB300,
+    currentChapter: 2,
+    totalChapters: 8,
+    remainingLabel: '2 h 25 min left',
+    progress: 0.25,
+    isFavorite: true,
+    chapters: [
+      AudioChapter(
+        title: 'Breathing and Grounding',
+        durationLabel: '22 min',
+        lines: [
+          'Chapter 1. Breathing and Grounding.',
+          'Begin by resting both feet gently on the floor and noticing the rhythm of your breath.',
+          'Inhale slowly for four counts, pause, and exhale with relaxed shoulders.',
+        ],
+      ),
+      AudioChapter(
+        title: 'Building Daily Confidence',
+        durationLabel: '25 min',
+        lines: [
+          'Chapter 2. Building Daily Confidence.',
+          'Small, consistent routines make unfamiliar environments easier to navigate.',
+          'Pause between tasks, listen to your surroundings, and move at your own steady pace.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-everyday-science',
+    title: 'Everyday Science Explained',
+    author: 'Prof. Tarek Hassan',
+    category: AudioCategory.learning,
+    durationLabel: '6 h 10 min',
+    coverColorValue: 0xFF1B7F37,
+    currentChapter: 1,
+    totalChapters: 10,
+    remainingLabel: '6 h 10 min left',
+    progress: 0.1,
+    chapters: [
+      AudioChapter(
+        title: 'How Sound Travels',
+        durationLabel: '30 min',
+        lines: [
+          'Chapter 1. How Sound Travels.',
+          'Every voice, footstep, and chime sends gentle pressure waves rippling through the air.',
+          'Understanding echoes helps explain why open halls sound different from cozy rooms.',
+        ],
+      ),
+      AudioChapter(
+        title: 'Light, Shadows, and Warmth',
+        durationLabel: '32 min',
+        lines: [
+          'Chapter 2. Light, Shadows, and Warmth.',
+          'Sunlight carries energy across space to warm the pavement and nourish green leaves.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-voices-cairo',
+    title: 'Voices of Cairo',
+    author: 'Salma Nabil',
+    category: AudioCategory.newsStories,
+    durationLabel: '1 h 45 min',
+    coverColorValue: 0xFFB71C1C,
+    currentChapter: 1,
+    totalChapters: 6,
+    remainingLabel: '1 h 45 min left',
+    progress: 0.16,
+    chapters: [
+      AudioChapter(
+        title: 'Neighborhood Artisans',
+        durationLabel: '18 min',
+        lines: [
+          'Chapter 1. Neighborhood Artisans.',
+          'In historic alleys, coppersmiths and woodcarvers pass down crafts shaped by touch and sound.',
+          'Each workshop tells a living story of community resilience and pride.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-healthy-habits',
+    title: 'Healthy Habits After Sixty',
+    author: 'Dr. Omar Soliman',
+    category: AudioCategory.healthWellness,
+    durationLabel: '4 h 05 min',
+    coverColorValue: 0xFF0B6870,
+    currentChapter: 1,
+    totalChapters: 9,
+    remainingLabel: '4 h 05 min left',
+    progress: 0.11,
+    chapters: [
+      AudioChapter(
+        title: 'Gentle Morning Stretches',
+        durationLabel: '24 min',
+        lines: [
+          'Chapter 1. Gentle Morning Stretches.',
+          'Start each morning with slow shoulder rolls and ankle circles while seated comfortably.',
+          'Steady movement supports balance, circulation, and restful sleep.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-english-conversations',
+    title: 'Practical English Conversations',
+    author: 'Heba Adel',
+    category: AudioCategory.learning,
+    durationLabel: '2 h 50 min',
+    coverColorValue: 0xFF0B3C8F,
+    currentChapter: 1,
+    totalChapters: 12,
+    remainingLabel: '2 h 50 min left',
+    progress: 0.08,
+    chapters: [
+      AudioChapter(
+        title: 'At the Pharmacy and Clinic',
+        durationLabel: '15 min',
+        lines: [
+          'Chapter 1. At the Pharmacy and Clinic.',
+          'Excuse me, could you please read the dosage instructions on this bottle aloud?',
+          'Clear, polite phrases help make everyday errands faster and easier.',
+        ],
+      ),
+    ],
+  ),
+  AudioBook(
+    id: 'book-morning-digest',
+    title: 'Morning World Digest',
+    author: 'SightPath Daily',
+    category: AudioCategory.newsStories,
+    durationLabel: '45 min',
+    coverColorValue: 0xFF0A1A4A,
+    currentChapter: 1,
+    totalChapters: 4,
+    remainingLabel: '45 min left',
+    progress: 0.25,
+    chapters: [
+      AudioChapter(
+        title: 'Accessibility Technology Highlights',
+        durationLabel: '12 min',
+        lines: [
+          'Chapter 1. Accessibility Technology Highlights.',
+          'Public libraries across the region are expanding spoken-word collections for independent reading.',
+          'New tactile transit signs are also rolling out across central stations this month.',
+        ],
+      ),
+    ],
+  ),
+];

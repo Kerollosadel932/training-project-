@@ -3,6 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
 
+import '../../screens/audio/audio_book_player_screen.dart';
+import '../../screens/audio/audio_browse_screen.dart';
+import '../../screens/audio/audio_library_screen.dart';
 import '../../screens/auth/auth_screen.dart';
 import '../../screens/auth/forgot_password_screen.dart';
 import '../../screens/documents/document_detail_screen.dart';
@@ -40,6 +43,9 @@ class AppRoutes {
   static const String addMedicine = '/add-medicine';
   static const String medicineDetails = '/medicine-details';
   static const String medicineReminder = '/medicine-reminder';
+  static const String audioLibrary = '/audio-library';
+  static const String audioBrowse = '/audio-browse';
+  static const String audioPlayer = '/audio-player';
 
   static Map<String, WidgetBuilder> get routes => buildRoutes();
 
@@ -84,6 +90,14 @@ class AppRoutes {
         medicineReminder: (context) => MedicineReminderScreen(
               medicineId:
                   ModalRoute.of(context)?.settings.arguments as String?,
+            ),
+        audioLibrary: (_) => const AudioLibraryScreen(),
+        audioBrowse: (context) => AudioBrowseScreen(
+              args: ModalRoute.of(context)?.settings.arguments
+                  as AudioBrowseArgs?,
+            ),
+        audioPlayer: (context) => AudioBookPlayerScreen(
+              bookId: ModalRoute.of(context)?.settings.arguments as String?,
             ),
       };
 }

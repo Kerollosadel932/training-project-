@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_strings.dart';
-import '../core/theme/app_colors.dart';
 
 class PillBackButton extends StatelessWidget {
   const PillBackButton({
@@ -17,9 +16,11 @@ class PillBackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color navy = Theme.of(context).colorScheme.onSurface;
     final Color primary = Theme.of(context).colorScheme.primary;
+    final Color surface = Theme.of(context).colorScheme.surface;
     return Semantics(
       button: true,
       label: label,
+      excludeSemantics: true,
       child: OutlinedButton.icon(
         onPressed: onPressed ?? () => Navigator.maybePop(context),
         icon: Icon(Icons.arrow_back, size: 18, color: navy),
@@ -29,8 +30,8 @@ class PillBackButton extends StatelessWidget {
         ),
         style: OutlinedButton.styleFrom(
           foregroundColor: navy,
-          backgroundColor: AppColors.white,
-          minimumSize: const Size(0, 44),
+          backgroundColor: surface,
+          minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: const StadiumBorder(),
           side: BorderSide(color: primary, width: 1.5),

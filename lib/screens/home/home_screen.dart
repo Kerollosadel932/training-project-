@@ -30,6 +30,8 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color navy = Theme.of(context).colorScheme.onSurface;
     final Color primary = Theme.of(context).colorScheme.primary;
+    final Color surface = Theme.of(context).colorScheme.surface;
+    final bool highContrast = navy == AppColors.black;
 
     return Scaffold(
       body: SafeArea(
@@ -44,27 +46,32 @@ class HomeScreen extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.visibility_outlined,
-                          color: AppColors.white,
-                          size: 28,
+                      ExcludeSemantics(
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: primary,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.visibility_outlined,
+                            color: AppColors.white,
+                            size: 28,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Text(
-                          AppStrings.sightPath,
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            color: navy,
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            AppStrings.sightPath,
+                            style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                              color: navy,
+                            ),
                           ),
                         ),
                       ),
@@ -78,16 +85,19 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   Semantics(
                     label: AppStrings.readyPrompt,
+                    excludeSemantics: true,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 14,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.white,
+                        color: surface,
                         borderRadius: BorderRadius.circular(14),
-                        border:
-                            Border.all(color: AppColors.borderGray, width: 1.5),
+                        border: Border.all(
+                          color: highContrast ? navy : const Color(0xFF7A8CB8),
+                          width: 1.5,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -113,6 +123,7 @@ class HomeScreen extends StatelessWidget {
                     subtitle: AppStrings.describeSceneSubtitle,
                     icon: Icons.visibility_outlined,
                     backgroundColor: primary,
+                    focusBorderColor: navy,
                     onTap: () => Navigator.pushNamed(
                       context,
                       AppRoutes.sceneCapture,
@@ -124,40 +135,44 @@ class HomeScreen extends StatelessWidget {
                     subtitle: AppStrings.readTextSubtitle,
                     icon: Icons.description,
                     backgroundColor: AppColors.teal,
+                    focusBorderColor: navy,
                     onTap: () => Navigator.pushNamed(
                       context,
                       AppRoutes.textCapture,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _OutlinedActionButton(
-                          label: AppStrings.settings,
-                          icon: Icons.settings,
-                          borderColor: navy,
-                          foregroundColor: navy,
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.settings,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.settings,
+                            icon: Icons.settings,
+                            borderColor: navy,
+                            foregroundColor: navy,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.settings,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _OutlinedActionButton(
-                          label: AppStrings.help,
-                          icon: Icons.help_outline,
-                          borderColor: navy,
-                          foregroundColor: navy,
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.help,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.help,
+                            icon: Icons.help_outline,
+                            borderColor: navy,
+                            foregroundColor: navy,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.help,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
                   _OutlinedActionButton(
@@ -168,45 +183,70 @@ class HomeScreen extends StatelessWidget {
                     onTap: () => _speakWelcome(context),
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _OutlinedActionButton(
-                          label: AppStrings.emergencyAssistance,
-                          icon: Icons.sos,
-                          borderColor: AppColors.red,
-                          foregroundColor: AppColors.red,
-                          backgroundColor: AppColors.softRed,
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.emergency,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.emergencyAssistance,
+                            icon: Icons.sos,
+                            borderColor: AppColors.red,
+                            foregroundColor: AppColors.red,
+                            backgroundColor: AppColors.softRed,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.emergency,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: _OutlinedActionButton(
-                          label: AppStrings.documentManager,
-                          icon: Icons.folder_copy_outlined,
-                          borderColor: primary,
-                          foregroundColor: navy,
-                          onTap: () => Navigator.pushNamed(
-                            context,
-                            AppRoutes.documents,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.documentManager,
+                            icon: Icons.folder_copy_outlined,
+                            borderColor: primary,
+                            foregroundColor: navy,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.documents,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  _OutlinedActionButton(
-                    label: AppStrings.medicineOrganizer,
-                    icon: Icons.medication_outlined,
-                    borderColor: primary,
-                    foregroundColor: navy,
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.medicineOrganizer,
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.medicineOrganizer,
+                            icon: Icons.medication_outlined,
+                            borderColor: primary,
+                            foregroundColor: navy,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.medicineOrganizer,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _OutlinedActionButton(
+                            label: AppStrings.audioLibrary,
+                            icon: Icons.headphones_outlined,
+                            borderColor: primary,
+                            foregroundColor: navy,
+                            onTap: () => Navigator.pushNamed(
+                              context,
+                              AppRoutes.audioLibrary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -230,6 +270,7 @@ class _PrimaryFeatureCard extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.backgroundColor,
+    required this.focusBorderColor,
     required this.onTap,
   });
 
@@ -237,6 +278,7 @@ class _PrimaryFeatureCard extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Color backgroundColor;
+  final Color focusBorderColor;
   final VoidCallback onTap;
 
   @override
@@ -244,11 +286,13 @@ class _PrimaryFeatureCard extends StatelessWidget {
     return Semantics(
       button: true,
       label: '$title. $subtitle',
+      excludeSemantics: true,
       child: Material(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
+          focusColor: focusBorderColor.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(18),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
@@ -272,7 +316,7 @@ class _PrimaryFeatureCard extends StatelessWidget {
                       Text(
                         subtitle,
                         style: TextStyle(
-                          color: AppColors.white.withValues(alpha: 0.92),
+                          color: AppColors.white.withValues(alpha: 0.94),
                           fontSize: 14,
                         ),
                       ),
@@ -295,22 +339,23 @@ class _OutlinedActionButton extends StatelessWidget {
     required this.borderColor,
     required this.foregroundColor,
     required this.onTap,
-    this.backgroundColor = AppColors.white,
+    this.backgroundColor,
   });
 
   final String label;
   final IconData icon;
   final Color borderColor;
   final Color foregroundColor;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final Color bg = backgroundColor ?? Theme.of(context).colorScheme.surface;
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        backgroundColor: backgroundColor,
+        backgroundColor: bg,
         foregroundColor: foregroundColor,
         minimumSize: const Size.fromHeight(54),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -326,8 +371,6 @@ class _OutlinedActionButton extends StatelessWidget {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: foregroundColor,
                 fontSize: 15,

@@ -7,12 +7,18 @@ import 'package:guidepath/app.dart';
 import 'package:guidepath/core/app_services.dart';
 import 'package:guidepath/core/constants/app_strings.dart';
 import 'package:guidepath/core/utils/validators.dart';
+import 'package:guidepath/data/models/audio_book.dart';
 import 'package:guidepath/data/models/medicine.dart';
 import 'package:guidepath/data/models/ocr_result.dart';
 import 'package:guidepath/data/models/scanned_document.dart';
 import 'package:guidepath/data/models/scene_description_result.dart';
+import 'package:guidepath/data/repositories/audio_library_repository.dart';
 import 'package:guidepath/data/repositories/auth_repository.dart';
 import 'package:guidepath/data/repositories/medicine_repository.dart';
+import 'package:guidepath/screens/audio/audio_book_player_screen.dart';
+import 'package:guidepath/screens/audio/audio_browse_screen.dart';
+import 'package:guidepath/screens/audio/audio_library_screen.dart';
+import 'package:guidepath/screens/home/home_screen.dart';
 import 'package:guidepath/screens/documents/document_detail_screen.dart';
 import 'package:guidepath/screens/medicine/medicine_details_screen.dart';
 import 'package:guidepath/screens/medicine/medicine_organizer_screen.dart';
@@ -471,6 +477,176 @@ void main() {
 
         expect(find.byType(MedicineOrganizerScreen), findsOneWidget);
         expect(find.text('Magnesium'), findsNothing);
+      },
+    );
+  });
+
+  group('Audio Library', () {
+    test('AudioLibraryRepository supports search, favorites, and progress', () {
+      final repo = AudioLibraryRepository();
+      expect(repo.getAll().length, greaterThanOrEqualTo(4));
+      expect(repo.getRecentlyPlayed()?.title, 'The Quiet Garden');
+      expect(
+        repo.getFavorites().map((b) => b.title),
+        ['Sunrise on the Nile', 'Calm Mind, Steady Steps'],
+      );
+
+      final byAuthor = repo.search(query: 'Karim');
+      expect(byAuthor.length, 1);
+      expect(byAuthor.first.title, 'Sunrise on the Nile');
+
+      final learning = repo.search(category: AudioCategory.learning);
+      expect(learning, isNotEmpty);
+      expect(
+        learning.every((b) => b.category == AudioCategory.learning),
+        isTrue,
+      );
+
+      repo.toggleFavorite('book-quiet-garden');
+      expect(
+        repo.getFavorites().any((b) => b.id == 'book-quiet-garden'),
+        isTrue,
+      );
+      repo.toggleFavorite('book-quiet-garden');
+      expect(
+        repo.getFavorites().any((b) => b.id == 'book-quiet-garden'),
+        isFalse,
+      );
+
+      repo.updateChapterProgress('book-sunrise-nile', chapter: 3);
+      expect(repo.getRecentlyPlayed()?.id, 'book-sunrise-nile');
+      expect(repo.getById('book-sunrise-nile')?.currentChapter, 3);
+    });
+
+    testWidgets(
+      'Home -> Audio Library -> Search, Category filter, Browse, and Player flow',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        await _loginToHome(tester, services);
+        await _scrollAndTap(tester, find.text(AppStrings.audioLibrary));
+
+        expect(find.byType(AudioLibraryScreen), findsOneWidget);
+        expect(find.text('Audio Library'), findsOneWidget);
+        expect(find.text('Search books or authors'), findsOneWidget);
+        expect(find.text('Speak'), findsOneWidget);
+        expect(find.text('Recently played'), findsOneWidget);
+        expect(find.text('The Quiet Garden'), findsOneWidget);
+        expect(find.text('Chapter 4 of 12 · 23 min left'), findsOneWidget);
+        expect(find.text('Resume'), findsOneWidget);
+        expect(find.text('Categories'), findsOneWidget);
+        expect(find.text('Novels'), findsOneWidget);
+        expect(find.text('Health & Wellness'), findsOneWidget);
+        expect(find.text('Learning'), findsOneWidget);
+        expect(find.text('News & Stories'), findsOneWidget);
+        expect(find.text('Favorites'), findsOneWidget);
+        expect(find.text('Sunrise on the Nile'), findsOneWidget);
+        expect(find.text('Karim Fahmy · 9 h 40 min'), findsOneWidget);
+        expect(find.text('Calm Mind, Steady Steps'), findsOneWidget);
+        expect(find.text('Dr. Laila Mansour · 3 h 15 min'), findsOneWidget);
+        expect(find.text('Browse all books'), findsOneWidget);
+
+        // Search filters books inline
+        await tester.enterText(find.byType(TextField), 'Everyday');
+        await tester.pumpAndSettle();
+        expect(find.text('Everyday Science Explained'), findsOneWidget);
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pumpAndSettle();
+
+        // Category pill filters inline and toggles off when tapped again
+        await _scrollAndTap(tester, find.text('Learning'));
+        expect(find.text('Practical English Conversations'), findsOneWidget);
+        await _scrollAndTap(tester, find.text('Learning'));
+        expect(find.text('Practical English Conversations'), findsNothing);
+
+        // Speak triggers TTS summary without error
+        await _scrollAndTap(tester, find.text('Speak'));
+
+        // Browse all books lets user toggle a favorite and reflect back on library
+        await _scrollAndTap(tester, find.text('Browse all books'));
+        expect(find.byType(AudioBrowseScreen), findsOneWidget);
+        await _scrollAndTap(
+          tester,
+          find.byTooltip('Add Everyday Science Explained to favorites'),
+        );
+        await _scrollAndTap(tester, find.text(AppStrings.back));
+        expect(find.byType(AudioLibraryScreen), findsOneWidget);
+        expect(find.text('Everyday Science Explained'), findsOneWidget);
+
+        // Resume opens player and updates chapter progress
+        await _scrollAndTap(tester, find.text('Resume'));
+        expect(find.byType(AudioBookPlayerScreen), findsOneWidget);
+        expect(find.textContaining('Chapter 4 of 12'), findsOneWidget);
+        await _scrollAndTap(tester, find.text('Next'));
+        expect(find.textContaining('Chapter 5 of 12'), findsOneWidget);
+
+        await _scrollAndTap(tester, find.text(AppStrings.back));
+        expect(find.byType(AudioLibraryScreen), findsOneWidget);
+        expect(find.text('Chapter 5 of 12 · 23 min left'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Audio screens render cleanly on narrow XL text scale and pass a11y guidelines',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({
+          'size': 'xl',
+          'contrast': true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+        try {
+          for (final Widget screen in const [
+            HomeScreen(),
+            AudioLibraryScreen(),
+            AudioBrowseScreen(),
+            AudioBookPlayerScreen(
+              bookId: 'book-quiet-garden',
+              autoPlay: false,
+            ),
+          ]) {
+            await tester.pumpWidget(
+              AppScope(
+                services: services,
+                child: MaterialApp(
+                  home: MediaQuery(
+                    data: const MediaQueryData(
+                      size: Size(360, 720),
+                      textScaler: TextScaler.linear(1.2),
+                    ),
+                    child: screen,
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(tester.takeException(), isNull);
+            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+          }
+        } finally {
+          semanticsHandle.dispose();
+        }
       },
     );
   });
