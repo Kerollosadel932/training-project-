@@ -173,8 +173,14 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
     final bool isEditing = _editingMedicine != null;
 
     return Scaffold(
@@ -231,17 +237,17 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                             ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Point the camera at the box and hear the details',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppColors.muted, fontSize: 13),
+                      style: TextStyle(color: mutedColor, fontSize: 13),
                     ),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'or enter manually',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: AppColors.muted,
+                        color: mutedColor,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -252,7 +258,8 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     TextFormField(
                       controller: _nameController,
                       textInputAction: TextInputAction.next,
-                      decoration: _inputDecoration('e.g. Vitamin D', navy),
+                      decoration:
+                          _inputDecoration('e.g. Vitamin D', navy, primary, cardBg),
                       validator: (v) =>
                           Validators.nonEmpty(v, 'medicine name'),
                     ),
@@ -262,8 +269,12 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     TextFormField(
                       controller: _doseController,
                       textInputAction: TextInputAction.next,
-                      decoration:
-                          _inputDecoration('e.g. 1000 IU · 1 capsule', navy),
+                      decoration: _inputDecoration(
+                        'e.g. 1000 IU · 1 capsule',
+                        navy,
+                        primary,
+                        cardBg,
+                      ),
                       validator: (v) => Validators.nonEmpty(v, 'dose'),
                     ),
                     const SizedBox(height: 12),
@@ -271,7 +282,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     const SizedBox(height: 6),
                     Container(
                       decoration: BoxDecoration(
-                        color: AppColors.white,
+                        color: cardBg,
                         borderRadius: BorderRadius.circular(28),
                         border: Border.all(color: navy, width: 1.5),
                       ),
@@ -307,8 +318,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                                         maxLines: 1,
                                         softWrap: false,
                                         style: TextStyle(
-                                          color:
-                                              selected ? AppColors.white : navy,
+                                          color: selected ? onPrimary : navy,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 13,
                                         ),
@@ -331,6 +341,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                           icon: Icons.remove,
                           label: 'Decrease reminder time',
                           color: primary,
+                          backgroundColor: cardBg,
                           onTap: () => _adjustTime(-15),
                         ),
                         const SizedBox(width: 10),
@@ -342,7 +353,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                               height: 48,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: cardBg,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(color: navy, width: 1.5),
                               ),
@@ -362,6 +373,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                           icon: Icons.add,
                           label: 'Increase reminder time',
                           color: primary,
+                          backgroundColor: cardBg,
                           onTap: () => _adjustTime(15),
                         ),
                       ],
@@ -372,7 +384,12 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     TextFormField(
                       controller: _notesController,
                       textInputAction: TextInputAction.done,
-                      decoration: _inputDecoration('e.g. Take with lunch', navy),
+                      decoration: _inputDecoration(
+                        'e.g. Take with lunch',
+                        navy,
+                        primary,
+                        cardBg,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     Row(
@@ -382,7 +399,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                           child: OutlinedButton(
                             onPressed: () => Navigator.maybePop(context),
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: AppColors.white,
+                              backgroundColor: scheme.surface,
                               foregroundColor: navy,
                               minimumSize: const Size.fromHeight(50),
                               padding: const EdgeInsets.symmetric(
@@ -458,7 +475,12 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
         ),
       );
 
-  InputDecoration _inputDecoration(String hint, Color navy) {
+  InputDecoration _inputDecoration(
+    String hint,
+    Color navy,
+    Color primary,
+    Color fillColor,
+  ) {
     final OutlineInputBorder border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: navy, width: 1.5),
@@ -466,12 +488,12 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
     return InputDecoration(
       hintText: hint,
       filled: true,
-      fillColor: AppColors.white,
+      fillColor: fillColor,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       enabledBorder: border,
       border: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: AppColors.blue, width: 2),
+        borderSide: BorderSide(color: primary, width: 2),
       ),
     );
   }
@@ -482,12 +504,14 @@ class _TimeStepButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.color,
+    required this.backgroundColor,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
   final Color color;
+  final Color backgroundColor;
   final VoidCallback onTap;
 
   @override
@@ -502,7 +526,7 @@ class _TimeStepButton extends StatelessWidget {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.white,
+            color: backgroundColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: color, width: 1.6),
           ),

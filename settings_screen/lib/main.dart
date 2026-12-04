@@ -11,6 +11,7 @@ class AppSettings extends ChangeNotifier {
     lang = _prefs.getString('lang') ?? 'en';
     size = _prefs.getString('size') ?? 'large';
     contrast = _prefs.getBool('contrast') ?? false;
+    darkMode = _prefs.getBool('darkMode') ?? false;
     vibe = _prefs.getBool('vibe') ?? true;
   }
 
@@ -20,6 +21,7 @@ class AppSettings extends ChangeNotifier {
   String lang = 'en'; // en | ar
   String size = 'large'; // standard | large | xl
   bool contrast = false;
+  bool darkMode = false;
   bool vibe = true;
 
   static const rateNames = ['Very slow', 'Slow', 'Normal', 'Fast', 'Very fast'];
@@ -31,6 +33,7 @@ class AppSettings extends ChangeNotifier {
     _prefs.setString('lang', lang);
     _prefs.setString('size', size);
     _prefs.setBool('contrast', contrast);
+    _prefs.setBool('darkMode', darkMode);
     _prefs.setBool('vibe', vibe);
     if (vibe) HapticFeedback.lightImpact();
     notifyListeners();
@@ -53,6 +56,11 @@ class AppSettings extends ChangeNotifier {
 
   void setContrast(bool v) {
     contrast = v;
+    _changed();
+  }
+
+  void setDarkMode(bool v) {
+    darkMode = v;
     _changed();
   }
 
@@ -80,21 +88,34 @@ class SettingsApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         final hc = settings.contrast;
-        final navy = hc ? Colors.black : const Color(0xFF0A1A4A);
+        final dark = settings.darkMode;
+        final navy = dark
+            ? Colors.white
+            : (hc ? Colors.black : const Color(0xFF0A1A4A));
+        final bg = dark
+            ? (hc ? Colors.black : const Color(0xFF0E1726))
+            : (hc ? Colors.white : const Color(0xFFF3F5FA));
+        final seed = dark
+            ? (hc ? const Color(0xFF9EC2FF) : const Color(0xFF7FA8F0))
+            : (hc ? const Color(0xFF0027A8) : const Color(0xFF1740B5));
+        final baseText =
+            dark ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Settings',
+          themeMode: dark ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
             useMaterial3: true,
-            scaffoldBackgroundColor:
-                hc ? Colors.white : const Color(0xFFF3F5FA),
+            brightness: dark ? Brightness.dark : Brightness.light,
+            scaffoldBackgroundColor: bg,
             colorScheme: ColorScheme.fromSeed(
-              seedColor: hc ? const Color(0xFF0027A8) : const Color(0xFF1740B5),
+              brightness: dark ? Brightness.dark : Brightness.light,
+              seedColor: seed,
             ),
-            textTheme: ThemeData.light().textTheme.apply(
-                  bodyColor: navy,
-                  displayColor: navy,
-                ),
+            textTheme: baseText.apply(
+              bodyColor: navy,
+              displayColor: navy,
+            ),
           ),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -113,8 +134,13 @@ class SettingsApp extends StatelessWidget {
 // ---------------------------------------------------------------- screen
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    this.bottomNavigationBar,
+  });
   final AppSettings settings;
+  final Widget? bottomNavigationBar;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -124,10 +150,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final FlutterTts _tts = FlutterTts();
 
   AppSettings get s => widget.settings;
-  Color get navy => s.contrast ? Colors.black : const Color(0xFF0A1A4A);
-  Color get blue => s.contrast ? const Color(0xFF0027A8) : const Color(0xFF1740B5);
-  Color get line => s.contrast ? Colors.black : const Color(0xFFD5DAE8);
-  Color get muted => s.contrast ? const Color(0xFF222222) : const Color(0xFF6B7390);
+  bool get _dark => s.darkMode;
+  Color get bg => _dark
+      ? (s.contrast ? Colors.black : const Color(0xFF0E1726))
+      : Colors.white;
+  Color get cardBg => _dark
+      ? (s.contrast ? const Color(0xFF121212) : const Color(0xFF162238))
+      : Colors.white;
+  Color get navy => _dark
+      ? Colors.white
+      : (s.contrast ? Colors.black : const Color(0xFF0A1A4A));
+  Color get blue => _dark
+      ? (s.contrast ? const Color(0xFF9EC2FF) : const Color(0xFF7FA8F0))
+      : (s.contrast ? const Color(0xFF0027A8) : const Color(0xFF1740B5));
+  Color get selectedFg => _dark ? const Color(0xFF0A1A4A) : Colors.white;
+  Color get line => _dark
+      ? (s.contrast ? Colors.white : const Color(0xFF334366))
+      : (s.contrast ? Colors.black : const Color(0xFFD5DAE8));
+  Color get muted => _dark
+      ? (s.contrast ? const Color(0xFFE0E0E0) : const Color(0xFFB4BED6))
+      : (s.contrast ? const Color(0xFF222222) : const Color(0xFF6B7390));
 
   Future<void> _testVoice() async {
     final isAr = s.lang == 'ar';
@@ -139,86 +181,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Text('Back'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: navy,
-                      backgroundColor: Colors.white,
-                      shape: const StadiumBorder(),
-                      side: BorderSide(color: blue, width: 1.5),
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) => Scaffold(
+        backgroundColor: bg,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.maybePop(context),
+                      icon: const Icon(Icons.arrow_back, size: 18),
+                      label: const Text('Back'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: navy,
+                        backgroundColor: cardBg,
+                        minimumSize: const Size(48, 48),
+                        shape: const StadiumBorder(),
+                        side: BorderSide(color: blue, width: 1.5),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text('Settings',
-                    style: TextStyle(
-                        fontSize: 38, fontWeight: FontWeight.w800, color: navy)),
-                _section('Speech'),
-                _card(child: _rateCard()),
-                _testButton(),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Flexible(child: _bold('Speech language')),
-                        const SizedBox(width: 8),
-                        Text('(optional)',
-                            style: TextStyle(fontSize: 12, color: muted)),
-                      ]),
-                      const SizedBox(height: 10),
-                      _segmented(
-                        const {'en': 'English', 'ar': 'العربية'},
-                        s.lang,
-                        s.setLang,
-                      ),
-                    ],
+                  const SizedBox(height: 16),
+                  Semantics(
+                    header: true,
+                    child: Text('Settings',
+                        style: TextStyle(
+                            fontSize: 38,
+                            fontWeight: FontWeight.w800,
+                            color: navy)),
                   ),
-                ),
-                _section('Display'),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _bold('Text size'),
-                      const SizedBox(height: 10),
-                      _segmented(
-                        const {
-                          'standard': 'Standard',
-                          'large': 'Large',
-                          'xl': 'Extra large',
-                        },
-                        s.size,
-                        s.setSize,
-                      ),
-                    ],
+                  _section('Speech'),
+                  _card(child: _rateCard()),
+                  _testButton(),
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Flexible(child: _bold('Speech language')),
+                          const SizedBox(width: 8),
+                          Text('(optional)',
+                              style: TextStyle(fontSize: 12, color: muted)),
+                        ]),
+                        const SizedBox(height: 10),
+                        _segmented(
+                          const {'en': 'English', 'ar': 'العربية'},
+                          s.lang,
+                          s.setLang,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                _card(
-                  child: _switchRow(
-                      'High contrast', s.contrast, s.setContrast),
-                ),
-                _section('Feedback'),
-                _card(
-                  child: _switchRow('Vibration feedback', s.vibe, s.setVibe),
-                ),
-              ],
+                  _section('Display'),
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _bold('Text size'),
+                        const SizedBox(height: 10),
+                        _segmented(
+                          const {
+                            'standard': 'Standard',
+                            'large': 'Large',
+                            'xl': 'Extra large',
+                          },
+                          s.size,
+                          s.setSize,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _switchCard('High contrast', s.contrast, s.setContrast),
+                  _switchCard('Dark mode', s.darkMode, s.setDarkMode),
+                  _section('Feedback'),
+                  _switchCard('Vibration feedback', s.vibe, s.setVibe),
+                ],
+              ),
             ),
           ),
         ),
+        bottomNavigationBar: widget.bottomNavigationBar,
       ),
     );
   }
@@ -230,20 +278,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.only(top: 18, bottom: 6),
-        child: Text(t,
-            style: TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
+        child: Semantics(
+          header: true,
+          child: Text(t,
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600, color: muted)),
+        ),
       );
 
   Widget _card({required Widget child}) => Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardBg,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: line, width: 1.5),
         ),
         child: child,
+      );
+
+  Widget _switchCard(String label, bool value, ValueChanged<bool> onChanged) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: line, width: 1.5),
+        ),
+        child: _switchRow(label, value, onChanged),
       );
 
   Widget _rateCard() {
@@ -264,18 +326,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             _squareButton(Icons.remove, 'Decrease speech rate',
                 s.rate > 0 ? () => s.setRate(s.rate - 1) : null),
-            Semantics(
-              label: 'Speech rate level ${s.rate + 1} of 5',
-              child: Row(
-                children: List.generate(
-                  5,
-                  (i) => Container(
-                    width: 14,
-                    height: 14,
-                    margin: const EdgeInsets.symmetric(horizontal: 11),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i <= s.rate ? blue : const Color(0xFFC5CBDA),
+            Expanded(
+              child: Semantics(
+                label: 'Speech rate level ${s.rate + 1} of 5',
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: List.generate(
+                    5,
+                    (i) => Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i <= s.rate ? blue : cardBg,
+                        border: Border.all(
+                          color: i <= s.rate ? blue : line,
+                          width: 1.5,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -292,20 +360,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _squareButton(IconData icon, String label, VoidCallback? onTap) {
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: label,
       child: Opacity(
         opacity: onTap == null ? 0.4 : 1,
-        child: InkWell(
-          onTap: onTap,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              border: Border.all(color: blue, width: 1.5),
-              borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                border: Border.all(color: blue, width: 1.5),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: navy),
             ),
-            child: Icon(icon, color: navy),
           ),
         ),
       ),
@@ -321,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(fontWeight: FontWeight.w700)),
           style: OutlinedButton.styleFrom(
             foregroundColor: navy,
-            backgroundColor: Colors.white,
+            backgroundColor: cardBg,
             minimumSize: const Size.fromHeight(52),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -336,21 +409,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
     var i = 0;
     for (final e in items.entries) {
       final selected = e.key == value;
-      if (i > 0) children.add(Container(width: 1.5, height: 44, color: blue));
+      if (i > 0) children.add(Container(width: 1.5, color: blue));
       children.add(Expanded(
         child: Semantics(
+          container: true,
           button: true,
           selected: selected,
-          child: InkWell(
-            onTap: () => onChanged(e.key),
-            child: Container(
-              height: 44,
-              alignment: Alignment.center,
-              color: selected ? blue : Colors.white,
-              child: Text(e.value,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : navy)),
+          inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: selected ? blue : cardBg,
+            child: InkWell(
+              onTap: () => onChanged(e.key),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: Center(
+                    child: Text(e.value,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: selected ? selectedFg : navy)),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -363,29 +446,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: blue, width: 1.5),
       ),
-      child: Row(children: children),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
     );
   }
 
   Widget _switchRow(String label, bool value, ValueChanged<bool> onChanged) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(child: _bold(label)),
-        Row(children: [
-          Text(value ? 'On' : 'Off', style: TextStyle(color: navy)),
-          const SizedBox(width: 8),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: Colors.white,
-            activeTrackColor: blue,
-            inactiveThumbColor: blue,
-            inactiveTrackColor: Colors.white,
-            trackOutlineColor: WidgetStatePropertyAll(blue),
+    return Semantics(
+      container: true,
+      toggled: value,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: ExcludeSemantics(child: _bold(label))),
+              Row(children: [
+                ExcludeSemantics(
+                  child: Text(value ? 'On' : 'Off',
+                      style: TextStyle(color: navy)),
+                ),
+                const SizedBox(width: 8),
+                ExcludeFocus(
+                  child: ExcludeSemantics(
+                    child: Switch(
+                      value: value,
+                      onChanged: onChanged,
+                      activeThumbColor: cardBg,
+                      activeTrackColor: blue,
+                      inactiveThumbColor: blue,
+                      inactiveTrackColor: cardBg,
+                      trackOutlineColor: WidgetStatePropertyAll(blue),
+                    ),
+                  ),
+                ),
+              ]),
+            ],
           ),
-        ]),
-      ],
+        ),
+      ),
     );
   }
 }

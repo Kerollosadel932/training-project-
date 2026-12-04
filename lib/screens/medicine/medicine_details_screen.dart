@@ -96,8 +96,15 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
     final Medicine? medicine = id == null
         ? null
         : AppScope.of(context).medicineRepository.getById(id);
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
+    final Color emergencyRed = isDark ? AppColors.darkRed : AppColors.red;
 
     return Scaffold(
       body: SafeArea(
@@ -142,7 +149,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: AppColors.offWhite,
+                            color: scheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: primary, width: 1.5),
                           ),
@@ -173,9 +180,9 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                     const SizedBox(height: 6),
                                     Text(
                                       'Added ${Medicine.formatDate(medicine.addedAt)}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13,
-                                        color: AppColors.muted,
+                                        color: mutedColor,
                                       ),
                                     ),
                                   ],
@@ -194,14 +201,14 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                           onPressed: () => _speakDetails(medicine),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primary,
-                            foregroundColor: AppColors.white,
+                            foregroundColor: onPrimary,
                             minimumSize: const Size.fromHeight(50),
                             shape: const StadiumBorder(),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Hear medicine details',
                             style: TextStyle(
-                              color: AppColors.white,
+                              color: onPrimary,
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                             ),
@@ -213,6 +220,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                           value: medicine.scheduleSummary,
                           navy: navy,
                           primary: primary,
+                          cardBg: cardBg,
+                          mutedColor: mutedColor,
                         ),
                         _DetailInfoCard(
                           label: 'Instructions',
@@ -221,12 +230,16 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                               : medicine.notes,
                           navy: navy,
                           primary: primary,
+                          cardBg: cardBg,
+                          mutedColor: mutedColor,
                         ),
                         _DetailInfoCard(
                           label: 'Next dose',
                           value: _nextDoseText(medicine),
                           navy: navy,
                           primary: primary,
+                          cardBg: cardBg,
+                          mutedColor: mutedColor,
                           trailing: Icon(
                             Icons.notifications_active_outlined,
                             color: primary,
@@ -239,6 +252,8 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                           value: medicine.lastTakenLabel ?? 'Not taken yet',
                           navy: navy,
                           primary: primary,
+                          cardBg: cardBg,
+                          mutedColor: mutedColor,
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -247,7 +262,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                               child: OutlinedButton(
                                 onPressed: () => _openEdit(medicine),
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppColors.white,
+                                  backgroundColor: scheme.surface,
                                   minimumSize: const Size.fromHeight(48),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -276,18 +291,18 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                               child: OutlinedButton(
                                 onPressed: () => _deleteMedicine(medicine),
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppColors.white,
+                                  backgroundColor: scheme.surface,
                                   minimumSize: const Size.fromHeight(48),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
                                   ),
                                   shape: const StadiumBorder(),
-                                  side: const BorderSide(
-                                    color: AppColors.red,
+                                  side: BorderSide(
+                                    color: emergencyRed,
                                     width: 1.6,
                                   ),
                                 ),
-                                child: const FittedBox(
+                                child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     'Delete',
@@ -295,7 +310,7 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                                     maxLines: 1,
                                     softWrap: false,
                                     style: TextStyle(
-                                      color: AppColors.red,
+                                      color: emergencyRed,
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -321,6 +336,8 @@ class _DetailInfoCard extends StatelessWidget {
     required this.value,
     required this.navy,
     required this.primary,
+    required this.cardBg,
+    required this.mutedColor,
     this.trailing,
     this.onTap,
   });
@@ -329,6 +346,8 @@ class _DetailInfoCard extends StatelessWidget {
   final String value;
   final Color navy;
   final Color primary;
+  final Color cardBg;
+  final Color mutedColor;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -337,7 +356,7 @@ class _DetailInfoCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: primary, width: 1.4),
       ),
@@ -354,9 +373,9 @@ class _DetailInfoCard extends StatelessWidget {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.muted,
+                        color: mutedColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

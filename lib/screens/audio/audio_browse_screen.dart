@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/routes/app_routes.dart';
-import '../../core/theme/app_colors.dart';
 import '../../data/models/audio_book.dart';
 import '../../data/repositories/audio_library_repository.dart';
 import '../../widgets/audio_book_card.dart';
@@ -55,11 +54,12 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
   Widget build(BuildContext context) {
     final AudioLibraryRepository repo =
         AppScope.of(context).audioLibraryRepository;
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
-    final Color surface = Theme.of(context).colorScheme.surface;
-    final bool highContrast = navy == AppColors.black;
-    final Color mutedColor = highContrast ? navy : const Color(0xFF555E7A);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final Color surface = scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
 
     final String title = _favoritesOnly
         ? 'Favorites'
@@ -173,6 +173,7 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
                             selected:
                                 !_favoritesOnly && _selectedCategory == null,
                             primary: primary,
+                            onPrimary: onPrimary,
                             navy: navy,
                             surface: surface,
                             onTap: () => setState(() {
@@ -184,6 +185,7 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
                             label: 'Favorites',
                             selected: _favoritesOnly,
                             primary: primary,
+                            onPrimary: onPrimary,
                             navy: navy,
                             surface: surface,
                             onTap: () => setState(() {
@@ -195,6 +197,7 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
                               label: category.label,
                               selected: _selectedCategory == category,
                               primary: primary,
+                              onPrimary: onPrimary,
                               navy: navy,
                               surface: surface,
                               onTap: () => setState(() {
@@ -215,12 +218,10 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: AppColors.offWhite,
+                              color: scheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: highContrast
-                                    ? navy
-                                    : const Color(0xFF7A8CB8),
+                                color: scheme.outline,
                               ),
                             ),
                             child: Text(
@@ -260,6 +261,7 @@ class _FilterChipButton extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.primary,
+    required this.onPrimary,
     required this.navy,
     required this.surface,
     required this.onTap,
@@ -268,6 +270,7 @@ class _FilterChipButton extends StatelessWidget {
   final String label;
   final bool selected;
   final Color primary;
+  final Color onPrimary;
   final Color navy;
   final Color surface;
   final VoidCallback onTap;
@@ -280,7 +283,7 @@ class _FilterChipButton extends StatelessWidget {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           backgroundColor: selected ? primary : surface,
-          foregroundColor: selected ? AppColors.white : navy,
+          foregroundColor: selected ? onPrimary : navy,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           shape: const StadiumBorder(),
@@ -290,13 +293,13 @@ class _FilterChipButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(Icons.check, size: 16, color: AppColors.white),
+              Icon(Icons.check, size: 16, color: onPrimary),
               const SizedBox(width: 6),
             ],
             Text(
               label,
               style: TextStyle(
-                color: selected ? AppColors.white : navy,
+                color: selected ? onPrimary : navy,
                 fontWeight: FontWeight.w700,
                 fontSize: 13.5,
               ),

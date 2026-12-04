@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/models/audio_book.dart';
 import '../../data/repositories/audio_library_repository.dart';
 import '../../services/tts_service.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/audio_book_card.dart';
 import '../../widgets/pill_back_button.dart';
 import 'audio_browse_screen.dart';
@@ -121,11 +122,16 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
     final AudioLibraryRepository repo =
         AppScope.of(context).audioLibraryRepository;
     final TtsService tts = AppScope.of(context).tts;
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
-    final Color surface = Theme.of(context).colorScheme.surface;
-    final bool highContrast = navy == AppColors.black;
-    final Color mutedColor = highContrast ? navy : const Color(0xFF555E7A);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final Color surface = scheme.surface;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color mutedColor = scheme.onSurfaceVariant;
+    final Color primaryFill =
+        isDark ? AppColors.darkPrimaryContainer : primary;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -272,7 +278,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                         _speakLibraryOrResults(repo),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: primary,
-                                      foregroundColor: AppColors.white,
+                                      foregroundColor: onPrimary,
                                       minimumSize: const Size(82, 48),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 18,
@@ -284,8 +290,8 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                     ),
                                     child: Text(
                                       isSpeaking ? 'Stop' : 'Speak',
-                                      style: const TextStyle(
-                                        color: AppColors.white,
+                                      style: TextStyle(
+                                        color: onPrimary,
                                         fontSize: 15,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -300,7 +306,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                           const SizedBox(height: 16),
                           _RecentlyPlayedCard(
                             book: recent,
-                            primary: primary,
+                            primary: primaryFill,
                             navy: navy,
                             surface: surface,
                             onResume: () => _openBookPlayer(recent),
@@ -324,6 +330,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                   selected:
                                       _selectedCategory == AudioCategory.novels,
                                   primary: primary,
+                                  onPrimary: onPrimary,
                                   navy: navy,
                                   surface: surface,
                                   onTap: () =>
@@ -337,6 +344,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                   selected: _selectedCategory ==
                                       AudioCategory.healthWellness,
                                   primary: primary,
+                                  onPrimary: onPrimary,
                                   navy: navy,
                                   surface: surface,
                                   onTap: () => _toggleCategory(
@@ -358,6 +366,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                   selected: _selectedCategory ==
                                       AudioCategory.learning,
                                   primary: primary,
+                                  onPrimary: onPrimary,
                                   navy: navy,
                                   surface: surface,
                                   onTap: () =>
@@ -371,6 +380,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                   selected: _selectedCategory ==
                                       AudioCategory.newsStories,
                                   primary: primary,
+                                  onPrimary: onPrimary,
                                   navy: navy,
                                   surface: surface,
                                   onTap: () => _toggleCategory(
@@ -433,12 +443,10 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: AppColors.offWhite,
+                                      color: scheme.surfaceContainer,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: highContrast
-                                            ? navy
-                                            : const Color(0xFF7A8CB8),
+                                        color: scheme.outline,
                                       ),
                                     ),
                                     child: Text(
@@ -468,7 +476,8 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                         _SectionHeader(
                           title: 'Favorites',
                           leadingIcon: Icons.favorite,
-                          leadingIconColor: AppColors.red,
+                          leadingIconColor:
+                              isDark ? AppColors.darkRed : AppColors.red,
                           navy: navy,
                           primary: primary,
                           onSeeAll: () =>
@@ -479,12 +488,10 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.offWhite,
+                              color: scheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: highContrast
-                                    ? navy
-                                    : const Color(0xFF7A8CB8),
+                                color: scheme.outline,
                               ),
                             ),
                             child: Text(
@@ -508,16 +515,16 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                           onPressed: () => _openBrowseScreen(),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primary,
-                            foregroundColor: AppColors.white,
+                            foregroundColor: onPrimary,
                             minimumSize: const Size.fromHeight(54),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Browse all books',
                             style: TextStyle(
-                              color: AppColors.white,
+                              color: onPrimary,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),
@@ -531,6 +538,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
             ),
           ),
         ),
+        bottomNavigationBar: const AppNavBar(),
       ),
     );
   }
@@ -742,6 +750,7 @@ class _CategoryPill extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.primary,
+    required this.onPrimary,
     required this.navy,
     required this.surface,
     required this.onTap,
@@ -750,6 +759,7 @@ class _CategoryPill extends StatelessWidget {
   final String label;
   final bool selected;
   final Color primary;
+  final Color onPrimary;
   final Color navy;
   final Color surface;
   final VoidCallback onTap;
@@ -762,7 +772,7 @@ class _CategoryPill extends StatelessWidget {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           backgroundColor: selected ? primary : surface,
-          foregroundColor: selected ? AppColors.white : navy,
+          foregroundColor: selected ? onPrimary : navy,
           minimumSize: const Size.fromHeight(48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           shape: const StadiumBorder(),
@@ -773,7 +783,7 @@ class _CategoryPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ...[
-              const Icon(Icons.check, size: 16, color: AppColors.white),
+              Icon(Icons.check, size: 16, color: onPrimary),
               const SizedBox(width: 6),
             ],
             Flexible(
@@ -781,7 +791,7 @@ class _CategoryPill extends StatelessWidget {
                 label,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? AppColors.white : navy,
+                  color: selected ? onPrimary : navy,
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                 ),

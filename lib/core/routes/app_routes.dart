@@ -22,6 +22,7 @@ import '../../screens/scene/scene_description_screen.dart';
 import '../../screens/splash/splash_screen.dart';
 import '../../screens/text_reader/text_capture_screen.dart';
 import '../../screens/text_reader/text_result_screen.dart';
+import '../../widgets/app_nav_bar.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -75,7 +76,11 @@ class AppRoutes {
                   ModalRoute.of(context)?.settings.arguments as String?,
             ),
         settings: appSettings != null
-            ? (_) => SettingsScreen(settings: appSettings)
+            ? (_) => SettingsScreen(
+                  settings: appSettings,
+                  bottomNavigationBar:
+                      const AppNavBar(currentTab: AppNavTab.settings),
+                )
             : (fallbackSettingsBuilder ?? (_) => const SizedBox.shrink()),
         help: (_) => const HelpScreen(),
         medicineOrganizer: (_) => const MedicineOrganizerScreen(),

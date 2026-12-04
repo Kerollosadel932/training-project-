@@ -5,6 +5,7 @@ import '../../core/constants/app_dimens.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/medicine.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/medicine_status_badge.dart';
 import '../../widgets/pill_back_button.dart';
 
@@ -89,8 +90,13 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
     final AppServices services = AppScope.of(context);
     final List<Medicine> medicines = services.medicineRepository.getAll();
     final Medicine? nextDose = services.medicineRepository.getNextDose();
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
 
     return Scaffold(
       body: SafeArea(
@@ -119,18 +125,21 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
                   const SizedBox(height: 2),
                   Text(
                     _formatTodayHeader(DateTime.now()),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
-                      color: AppColors.muted,
+                      color: mutedColor,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _buildNextDoseCard(nextDose, primary),
+                  _buildNextDoseCard(
+                    nextDose,
+                    isDark ? AppColors.darkPrimaryContainer : primary,
+                  ),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: () => _speakSchedule(medicines),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.white,
+                      backgroundColor: scheme.surface,
                       foregroundColor: navy,
                       minimumSize: const Size.fromHeight(48),
                       shape: const StadiumBorder(),
@@ -159,14 +168,14 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
                     Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.offWhite,
+                        color: scheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.borderGray),
+                        border: Border.all(color: scheme.outlineVariant),
                       ),
-                      child: const Text(
+                      child: Text(
                         'No medicines added yet. Tap + Add Medicine below to create your schedule.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.muted, fontSize: 14),
+                        style: TextStyle(color: mutedColor, fontSize: 14),
                       ),
                     )
                   else
@@ -174,6 +183,8 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
                       (medicine) => _MedicineRowCard(
                         medicine: medicine,
                         navy: navy,
+                        cardBg: cardBg,
+                        mutedColor: mutedColor,
                         onTap: () => _openDetails(medicine),
                       ),
                     ),
@@ -197,11 +208,11 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Tap a medicine to see its details',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: AppColors.muted,
+                      color: mutedColor,
                       fontSize: 13,
                     ),
                   ),
@@ -212,14 +223,16 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.softYellow,
+                      color: isDark
+                          ? AppColors.darkSoftYellow
+                          : AppColors.softYellow,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.yellow, width: 1.5),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Reminders can fail. Do not rely on this app alone for your medicines. Ask your doctor or pharmacist.',
                       style: TextStyle(
-                        color: AppColors.navy,
+                        color: navy,
                         fontSize: 13,
                         height: 1.35,
                       ),
@@ -231,6 +244,7 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: const AppNavBar(),
     );
   }
 
@@ -328,11 +342,15 @@ class _MedicineRowCard extends StatelessWidget {
   const _MedicineRowCard({
     required this.medicine,
     required this.navy,
+    required this.cardBg,
+    required this.mutedColor,
     required this.onTap,
   });
 
   final Medicine medicine;
   final Color navy;
+  final Color cardBg;
+  final Color mutedColor;
   final VoidCallback onTap;
 
   @override
@@ -340,7 +358,7 @@ class _MedicineRowCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: navy, width: 1.5),
       ),
@@ -366,9 +384,9 @@ class _MedicineRowCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${medicine.formattedEffectiveTime} · ${medicine.dose}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: AppColors.muted,
+                        color: mutedColor,
                       ),
                     ),
                   ],

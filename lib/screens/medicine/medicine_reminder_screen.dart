@@ -67,8 +67,12 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
   @override
   Widget build(BuildContext context) {
     final Medicine? medicine = _resolveMedicine(context);
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color mutedColor = scheme.onSurfaceVariant;
 
     return Scaffold(
       body: SafeArea(
@@ -116,7 +120,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                                   color: AppColors.white,
                                   borderRadius: BorderRadius.circular(18),
                                   border: Border.all(
-                                    color: navy,
+                                    color: AppColors.navy,
                                     width: 2.5,
                                   ),
                                 ),
@@ -124,7 +128,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                                   child: Container(
                                     width: 2.5,
                                     height: 28,
-                                    color: navy,
+                                    color: AppColors.navy,
                                   ),
                                 ),
                               ),
@@ -148,7 +152,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                             vertical: 16,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.offWhite,
+                            color: scheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(color: primary, width: 1.5),
                           ),
@@ -179,9 +183,9 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                                     ? medicine.formattedEffectiveTime
                                     : '${medicine.formattedEffectiveTime} · ${medicine.notes.toLowerCase()}',
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 14,
-                                  color: AppColors.muted,
+                                  color: mutedColor,
                                 ),
                               ),
                             ],
@@ -191,7 +195,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                         OutlinedButton(
                           onPressed: () => _speakReminder(medicine),
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: AppColors.white,
+                            backgroundColor: scheme.surface,
                             foregroundColor: navy,
                             minimumSize: const Size.fromHeight(48),
                             shape: const StadiumBorder(),
@@ -231,7 +235,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                               child: OutlinedButton(
                                 onPressed: () => _snooze10Minutes(medicine),
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppColors.white,
+                                  backgroundColor: scheme.surface,
                                   minimumSize: const Size.fromHeight(48),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -260,7 +264,7 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                               child: OutlinedButton(
                                 onPressed: () => _skipDose(medicine),
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppColors.white,
+                                  backgroundColor: scheme.surface,
                                   minimumSize: const Size.fromHeight(48),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -299,17 +303,19 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.softYellow,
+                              color: isDark
+                                  ? AppColors.darkSoftYellow
+                                  : AppColors.softYellow,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: AppColors.yellow,
                                 width: 1.5,
                               ),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Not sure which medicine this is? Scan its label before taking it.',
                               style: TextStyle(
-                                color: AppColors.navy,
+                                color: navy,
                                 fontSize: 13,
                                 height: 1.35,
                               ),

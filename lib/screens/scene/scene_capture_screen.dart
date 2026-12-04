@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/routes/app_routes.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/camera_capture_view.dart';
 
 class SceneCaptureScreen extends StatelessWidget {
@@ -17,6 +18,7 @@ class SceneCaptureScreen extends StatelessWidget {
       captureInstruction: AppStrings.tapCaptureInstruction,
       captureButtonLabel: AppStrings.capture,
       captureIcon: Icons.camera_alt,
+      bottomNavigationBar: const AppNavBar(currentTab: AppNavTab.describeScene),
       onImageCaptured: (Uint8List bytes) {
         Navigator.pushReplacementNamed(
           context,

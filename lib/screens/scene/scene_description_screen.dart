@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../../core/constants/app_strings.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/scene_description_result.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/pill_back_button.dart';
 import '../../widgets/safety_banner.dart';
 
@@ -81,8 +83,13 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
     final Uint8List? bytes = widget.imageBytes;
 
     return Scaffold(
@@ -141,7 +148,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           ),
                   ),
                   const SizedBox(height: 14),
-                  _buildDescriptionCard(navy),
+                  _buildDescriptionCard(navy, cardBg, scheme.outlineVariant),
                   const SizedBox(height: 14),
                   if (_result != null && _result!.detectedItems.isNotEmpty) ...[
                     Text(
@@ -164,7 +171,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: cardBg,
                                 borderRadius: BorderRadius.circular(24),
                                 border: Border.all(color: primary, width: 1.5),
                               ),
@@ -189,17 +196,18 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                         child: ElevatedButton.icon(
                           onPressed:
                               (_result?.hasContent ?? false) ? _replay : null,
-                          icon: const Icon(Icons.replay, color: AppColors.white),
-                          label: const Text(
+                          icon: Icon(Icons.replay, color: onPrimary),
+                          label: Text(
                             AppStrings.replay,
                             style: TextStyle(
-                              color: AppColors.white,
+                              color: onPrimary,
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primary,
+                            foregroundColor: onPrimary,
                             minimumSize: const Size.fromHeight(54),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -221,7 +229,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: AppColors.white,
+                            backgroundColor: scheme.surface,
                             minimumSize: const Size.fromHeight(54),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
@@ -256,7 +264,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: AppColors.white,
+                            backgroundColor: scheme.surface,
                             minimumSize: const Size.fromHeight(54),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
@@ -287,7 +295,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                             ),
                           ),
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: AppColors.white,
+                            backgroundColor: scheme.surface,
                             minimumSize: const Size.fromHeight(54),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
@@ -305,16 +313,28 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: AppNavBar(
+        currentTab: AppNavTab.describeScene,
+        activeTabHint: 'Capture a new scene',
+        onActiveTabTap: () {
+          unawaited(_stop());
+          Navigator.pushReplacementNamed(context, AppRoutes.sceneCapture);
+        },
+      ),
     );
   }
 
-  Widget _buildDescriptionCard(Color navy) {
+  Widget _buildDescriptionCard(
+    Color navy,
+    Color cardBg,
+    Color borderColor,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderGray, width: 1.5),
+        border: Border.all(color: borderColor, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -19,6 +19,7 @@ class CameraCaptureView extends StatefulWidget {
     required this.captureIcon,
     required this.onImageCaptured,
     this.showDashedFrame = false,
+    this.bottomNavigationBar,
   });
 
   final String title;
@@ -28,6 +29,7 @@ class CameraCaptureView extends StatefulWidget {
   final IconData captureIcon;
   final ValueChanged<Uint8List> onImageCaptured;
   final bool showDashedFrame;
+  final Widget? bottomNavigationBar;
 
   @override
   State<CameraCaptureView> createState() => _CameraCaptureViewState();
@@ -89,8 +91,11 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       body: SafeArea(
@@ -107,8 +112,11 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
                           const PillBackButton(),
                           OutlinedButton.icon(
@@ -118,7 +126,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
                                   ? Icons.flash_on
                                   : Icons.bolt,
                               size: 18,
-                              color: ready ? navy : AppColors.muted,
+                              color: ready ? navy : scheme.onSurfaceVariant,
                             ),
                             label: Text(
                               _cameraService.flashOn
@@ -126,12 +134,12 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
                                   : AppStrings.flashOff,
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                color: ready ? navy : AppColors.muted,
+                                color: ready ? navy : scheme.onSurfaceVariant,
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: AppColors.white,
-                              minimumSize: const Size(0, 44),
+                              backgroundColor: scheme.surface,
+                              minimumSize: const Size(48, 48),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 10,
@@ -159,7 +167,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
                         onPickImage: _handlePickImage,
                       ),
                       const SizedBox(height: 16),
-                      _buildStatusRow(navy),
+                      _buildStatusRow(navy, scheme, isDark),
                       const SizedBox(height: 10),
                       Text(
                         widget.captureInstruction,
@@ -214,25 +222,27 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
           ),
         ),
       ),
+      bottomNavigationBar: widget.bottomNavigationBar,
     );
   }
 
-  Widget _buildStatusRow(Color navy) {
+  Widget _buildStatusRow(Color navy, ColorScheme scheme, bool isDark) {
     final CameraStatus status = _cameraService.status;
+    final Color green = isDark ? AppColors.darkGreen : AppColors.green;
     final IconData icon;
     final Color color;
     switch (status) {
       case CameraStatus.ready:
         icon = Icons.check_circle;
-        color = AppColors.green;
+        color = green;
       case CameraStatus.initializing:
         icon = Icons.hourglass_top;
-        color = AppColors.blue;
+        color = scheme.primary;
       case CameraStatus.permissionDenied:
       case CameraStatus.unavailable:
       case CameraStatus.error:
         icon = Icons.info;
-        color = AppColors.red;
+        color = scheme.error;
     }
 
     return Row(
@@ -247,7 +257,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: status == CameraStatus.ready ? AppColors.green : navy,
+              color: status == CameraStatus.ready ? green : navy,
             ),
           ),
         ),

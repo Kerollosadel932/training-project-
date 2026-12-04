@@ -111,11 +111,18 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
     final AppServices services = AppScope.of(context);
     final AudioLibraryRepository repo = services.audioLibraryRepository;
     final TtsService tts = services.tts;
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
-    final Color surface = Theme.of(context).colorScheme.surface;
-    final bool highContrast = navy == AppColors.black;
-    final Color mutedColor = highContrast ? navy : const Color(0xFF555E7A);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final Color surface = scheme.surface;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final bool highContrast =
+        isDark ? surface == AppColors.black : navy == AppColors.black;
+    final Color mutedColor = scheme.onSurfaceVariant;
+    final Color headerFill =
+        isDark ? AppColors.darkPrimaryContainer : primary;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -170,7 +177,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: primary,
+                            color: headerFill,
                             borderRadius: BorderRadius.circular(18),
                           ),
                           child: Column(
@@ -308,12 +315,10 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.offWhite,
+                                  color: scheme.surfaceContainer,
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: highContrast
-                                        ? navy
-                                        : const Color(0xFF7A8CB8),
+                                    color: scheme.outline,
                                     width: 1.4,
                                   ),
                                 ),
@@ -362,12 +367,10 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                             ),
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: surface,
+                              color: isDark ? scheme.surfaceContainer : surface,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: highContrast
-                                    ? navy
-                                    : const Color(0xFF7A8CB8),
+                                color: scheme.outline,
                                 width: 1.5,
                               ),
                             ),
@@ -409,8 +412,11 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                             ),
                                             decoration: active
                                                 ? BoxDecoration(
-                                                    color: AppColors
-                                                        .highlightYellow,
+                                                    color: isDark
+                                                        ? AppColors
+                                                            .darkHighlightYellow
+                                                        : AppColors
+                                                            .highlightYellow,
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                             8),
@@ -429,9 +435,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                                 fontWeight: active
                                                     ? FontWeight.w700
                                                     : FontWeight.w500,
-                                                color: active && highContrast
-                                                    ? AppColors.black
-                                                    : navy,
+                                                color: navy,
                                                 height: 1.4,
                                               ),
                                             ),
@@ -468,7 +472,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                       _togglePlayPause(book, playbackState),
                                   icon: Icon(
                                     isPlaying ? Icons.pause : Icons.play_arrow,
-                                    color: AppColors.white,
+                                    color: onPrimary,
                                   ),
                                   label: Text(
                                     isPlaying
@@ -476,14 +480,15 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                         : (isPaused
                                             ? 'Resume'
                                             : 'Play Chapter'),
-                                    style: const TextStyle(
-                                      color: AppColors.white,
+                                    style: TextStyle(
+                                      color: onPrimary,
                                       fontSize: 17,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primary,
+                                    foregroundColor: onPrimary,
                                     minimumSize: const Size.fromHeight(52),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
@@ -539,7 +544,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                               side: BorderSide(
                                                 color: hasPrev
                                                     ? primary
-                                                    : const Color(0xFF7A8CB8),
+                                                    : scheme.outline,
                                                 width: 1.5,
                                               ),
                                             ),
@@ -585,7 +590,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                               side: BorderSide(
                                                 color: canStop
                                                     ? primary
-                                                    : const Color(0xFF7A8CB8),
+                                                    : scheme.outline,
                                                 width: 1.5,
                                               ),
                                             ),
@@ -636,7 +641,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                               side: BorderSide(
                                                 color: hasNext
                                                     ? primary
-                                                    : const Color(0xFF7A8CB8),
+                                                    : scheme.outline,
                                                 width: 1.5,
                                               ),
                                             ),

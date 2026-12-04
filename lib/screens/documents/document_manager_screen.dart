@@ -10,6 +10,7 @@ import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/scanned_document.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/pill_back_button.dart';
 
 class DocumentManagerScreen extends StatefulWidget {
@@ -103,8 +104,13 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
     final int count = _documents.length;
 
     return Scaffold(
@@ -136,9 +142,9 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                         const SizedBox(height: 4),
                         Text(
                           '$count ${count == 1 ? 'document' : 'documents'} saved',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 15,
-                            color: AppColors.muted,
+                            color: mutedColor,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -167,10 +173,10 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                               vertical: 28,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.offWhite,
+                              color: scheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: AppColors.borderGray,
+                                color: scheme.outlineVariant,
                                 width: 1.5,
                               ),
                             ),
@@ -185,11 +191,11 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 6),
-                                const Text(
+                                Text(
                                   'Tap Add New Document to scan your first page.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: AppColors.muted,
+                                    color: mutedColor,
                                     fontSize: 14,
                                   ),
                                 ),
@@ -202,7 +208,7 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                             return Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: cardBg,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(color: navy, width: 1.5),
                               ),
@@ -217,7 +223,9 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                                         width: 44,
                                         height: 54,
                                         decoration: BoxDecoration(
-                                          color: AppColors.offWhite,
+                                          color: isDark
+                                              ? scheme.surfaceContainerHighest
+                                              : scheme.surfaceContainer,
                                           borderRadius:
                                               BorderRadius.circular(8),
                                           border: Border.all(
@@ -247,9 +255,9 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                                             const SizedBox(height: 2),
                                             Text(
                                               '$pages ${pages == 1 ? 'page' : 'pages'} · Added ${_formatDate(doc.createdAt)}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 13,
-                                                color: AppColors.muted,
+                                                color: mutedColor,
                                               ),
                                             ),
                                           ],
@@ -275,6 +283,7 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: const AppNavBar(),
     );
   }
 }

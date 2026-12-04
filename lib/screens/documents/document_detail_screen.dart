@@ -195,8 +195,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color subtleBg =
+        isDark ? scheme.surfaceContainerHighest : scheme.surfaceContainer;
+    final Color emergencyRed = isDark ? AppColors.darkRed : AppColors.red;
     final ScannedDocument? doc = _document;
 
     return Scaffold(
@@ -222,7 +229,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: cardBg,
                                 borderRadius: BorderRadius.circular(18),
                                 border: Border.all(color: primary, width: 1.8),
                               ),
@@ -281,12 +288,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                               horizontal: 10,
                                             ),
                                             shape: const StadiumBorder(),
-                                            side: const BorderSide(
-                                              color: AppColors.red,
+                                            side: BorderSide(
+                                              color: emergencyRed,
                                               width: 1.5,
                                             ),
                                           ),
-                                          child: const FittedBox(
+                                          child: FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Text(
                                               'Delete Document',
@@ -294,7 +301,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                               maxLines: 1,
                                               softWrap: false,
                                               style: TextStyle(
-                                                color: AppColors.red,
+                                                color: emergencyRed,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),
@@ -308,14 +315,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     Container(
                                       padding: const EdgeInsets.all(18),
                                       decoration: BoxDecoration(
-                                        color: AppColors.offWhite,
+                                        color: subtleBg,
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: const Text(
+                                      child: Text(
                                         'No pages in this document yet. Tap + Add Page below.',
                                         textAlign: TextAlign.center,
-                                        style:
-                                            TextStyle(color: AppColors.muted),
+                                        style: TextStyle(
+                                            color: scheme.onSurfaceVariant),
                                       ),
                                     )
                                   else
@@ -326,7 +333,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                             const EdgeInsets.only(bottom: 10),
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: AppColors.white,
+                                          color: cardBg,
                                           borderRadius:
                                               BorderRadius.circular(12),
                                           border: Border.all(
@@ -345,13 +352,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                   height: 52,
                                                   clipBehavior: Clip.antiAlias,
                                                   decoration: BoxDecoration(
-                                                    color: AppColors.offWhite,
+                                                    color: subtleBg,
                                                     borderRadius:
                                                         BorderRadius.circular(
                                                             6),
                                                     border: Border.all(
-                                                      color:
-                                                          AppColors.borderGray,
+                                                      color: scheme
+                                                          .outlineVariant,
                                                     ),
                                                   ),
                                                   child: page.imageBase64.isEmpty
@@ -399,6 +406,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                               runSpacing: 6,
                                               children: [
                                                 _pageChip(
+                                                  context,
                                                   label: 'Up',
                                                   color: primary,
                                                   onPressed: index > 0
@@ -407,6 +415,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                       : null,
                                                 ),
                                                 _pageChip(
+                                                  context,
                                                   label: 'Down',
                                                   color: primary,
                                                   onPressed: index <
@@ -416,14 +425,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                       : null,
                                                 ),
                                                 _pageChip(
+                                                  context,
                                                   label: 'Rotate',
                                                   color: primary,
                                                   onPressed: () =>
                                                       _rotatePage(index),
                                                 ),
                                                 _pageChip(
+                                                  context,
                                                   label: 'Delete',
-                                                  color: AppColors.red,
+                                                  color: emergencyRed,
                                                   onPressed: () =>
                                                       _deletePage(index),
                                                 ),
@@ -466,11 +477,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     );
   }
 
-  Widget _pageChip({
+  Widget _pageChip(
+    BuildContext context, {
     required String label,
     required Color color,
     required VoidCallback? onPressed,
   }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
@@ -478,14 +491,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         shape: const StadiumBorder(),
         side: BorderSide(
-          color: onPressed == null ? AppColors.borderGray : color,
+          color: onPressed == null ? scheme.outlineVariant : color,
           width: 1.3,
         ),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: onPressed == null ? AppColors.muted : color,
+          color: onPressed == null ? scheme.onSurfaceVariant : color,
           fontWeight: FontWeight.w700,
           fontSize: 13,
         ),

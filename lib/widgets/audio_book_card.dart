@@ -19,19 +19,21 @@ class AudioBookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
-    final Color surface = Theme.of(context).colorScheme.surface;
-    final bool highContrast = navy == AppColors.black;
-    final Color mutedColor = highContrast ? navy : const Color(0xFF555E7A);
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color surface = scheme.surface;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color mutedColor = scheme.onSurfaceVariant;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: surface,
+        color: isDark ? scheme.surfaceContainer : surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: highContrast ? navy : const Color(0xFF7A8CB8),
+          color: scheme.outline,
           width: 1.5,
         ),
       ),
@@ -128,7 +130,9 @@ class AudioBookCard extends StatelessWidget {
                 onPressed: onToggleFavorite,
                 icon: Icon(
                   book.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: book.isFavorite ? AppColors.red : primary,
+                  color: book.isFavorite
+                      ? (isDark ? AppColors.darkRed : AppColors.red)
+                      : primary,
                 ),
               ),
             ),

@@ -1,11 +1,16 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guidepath/app.dart';
 import 'package:guidepath/core/app_services.dart';
 import 'package:guidepath/core/constants/app_strings.dart';
+import 'package:guidepath/core/routes/app_routes.dart';
+import 'package:guidepath/core/theme/app_colors.dart';
+import 'package:guidepath/core/theme/app_theme.dart';
 import 'package:guidepath/core/utils/validators.dart';
 import 'package:guidepath/data/models/audio_book.dart';
 import 'package:guidepath/data/models/medicine.dart';
@@ -18,16 +23,23 @@ import 'package:guidepath/data/repositories/medicine_repository.dart';
 import 'package:guidepath/screens/audio/audio_book_player_screen.dart';
 import 'package:guidepath/screens/audio/audio_browse_screen.dart';
 import 'package:guidepath/screens/audio/audio_library_screen.dart';
-import 'package:guidepath/screens/home/home_screen.dart';
+import 'package:guidepath/screens/auth/auth_screen.dart';
 import 'package:guidepath/screens/documents/document_detail_screen.dart';
+import 'package:guidepath/screens/documents/document_manager_screen.dart';
+import 'package:guidepath/screens/emergency/emergency_screen.dart';
+import 'package:guidepath/screens/help/help_screen.dart';
+import 'package:guidepath/screens/home/home_screen.dart';
 import 'package:guidepath/screens/medicine/medicine_details_screen.dart';
 import 'package:guidepath/screens/medicine/medicine_organizer_screen.dart';
 import 'package:guidepath/screens/medicine/medicine_reminder_screen.dart';
+import 'package:guidepath/screens/scene/scene_capture_screen.dart';
 import 'package:guidepath/screens/scene/scene_description_screen.dart';
+import 'package:guidepath/screens/text_reader/text_capture_screen.dart';
 import 'package:guidepath/screens/text_reader/text_result_screen.dart';
 import 'package:guidepath/services/ocr_service.dart';
 import 'package:guidepath/services/tts_service.dart';
 import 'package:guidepath/services/vision_service.dart';
+import 'package:guidepath/widgets/app_nav_bar.dart';
 import 'package:guidepath/widgets/app_text_field.dart';
 import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -170,7 +182,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.sightPath), findsOneWidget);
-    expect(find.text(AppStrings.describeScene), findsOneWidget);
+    expect(find.byType(AppNavBar), findsOneWidget);
+    expect(find.text(AppStrings.describeScene), findsNWidgets(2));
     expect(find.text(AppStrings.readText), findsOneWidget);
   });
 
@@ -191,10 +204,18 @@ void main() {
     await tester.tap(find.text(AppStrings.settings));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
-    await tester.tap(find.text('Extra large'));
-    await tester.pumpAndSettle();
+    await _scrollAndTap(tester, find.text('Extra large'));
     expect(prefs.getString('size'), 'xl');
 
+    await tester.scrollUntilVisible(
+      find.text('Back'),
+      -200,
+      scrollable: find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.sightPath), findsOneWidget);
@@ -208,6 +229,112 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.text(AppStrings.sightPath), findsOneWidget);
+  });
+
+  testWidgets('Settings Dark mode button toggles theme and persists', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+    );
+
+    await _loginToHome(tester, services);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.light,
+    );
+    expect(
+      Theme.of(tester.element(find.byType(HomeScreen))).brightness,
+      Brightness.light,
+    );
+
+    await tester.tap(find.text(AppStrings.settings));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    final Finder settingsScrollable = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Dark mode'),
+      200,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Dark mode'), findsOneWidget);
+
+    await tester.tap(find.text('Dark mode'));
+    await tester.pumpAndSettle();
+    expect(settings.darkMode, isTrue);
+    expect(prefs.getBool('darkMode'), isTrue);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
+    final BoxDecoration darkCardDecoration = tester
+        .widget<Container>(
+          find
+              .ancestor(
+                of: find.text('Dark mode'),
+                matching: find.byType(Container),
+              )
+              .first,
+        )
+        .decoration! as BoxDecoration;
+    expect(darkCardDecoration.color, const Color(0xFF162238));
+
+    await tester.scrollUntilVisible(
+      find.text('Back'),
+      -200,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(HomeScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(
+      Theme.of(tester.element(find.byType(HomeScreen))).scaffoldBackgroundColor,
+      AppColors.darkSurface,
+    );
+
+    await _scrollAndTap(tester, find.text(AppStrings.settings));
+    await tester.scrollUntilVisible(
+      find.text('Dark mode'),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder darkModeSwitch = find.descendant(
+      of: find
+          .ancestor(
+            of: find.text('Dark mode'),
+            matching: find.byType(Row),
+          )
+          .first,
+      matching: find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == 'Switch',
+      ),
+    );
+    await tester.tap(darkModeSwitch);
+    await tester.pumpAndSettle();
+    expect(settings.darkMode, isFalse);
+    expect(prefs.getBool('darkMode'), isFalse);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.light,
+    );
   });
 
   testWidgets('Emergency Assistance: SOS confirmation & contact CRUD persist', (
@@ -626,6 +753,7 @@ void main() {
               AppScope(
                 services: services,
                 child: MaterialApp(
+                  theme: AppTheme.highContrast,
                   home: MediaQuery(
                     data: const MediaQueryData(
                       size: Size(360, 720),
@@ -643,6 +771,589 @@ void main() {
             await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
             await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
             await expectLater(tester, meetsGuideline(textContrastGuideline));
+          }
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+  });
+
+  group('Dark mode accessibility', () {
+    testWidgets(
+      'Dark mode and high-contrast dark mode render screens with valid contrast',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(420, 840);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+        try {
+          for (final bool highContrast in [false, true]) {
+            SharedPreferences.setMockInitialValues({
+              'darkMode': true,
+              'contrast': highContrast,
+            });
+            final prefs = await SharedPreferences.getInstance();
+            final settings = AppSettings(prefs);
+            final services = AppServices(
+              tts: TtsService(settings: settings),
+              settings: settings,
+            );
+            final ThemeData activeDarkTheme =
+                highContrast ? AppTheme.highContrastDark : AppTheme.dark;
+
+            await tester.pumpWidget(
+              AppScope(
+                services: services,
+                child: MaterialApp(
+                  theme: AppTheme.light,
+                  darkTheme: activeDarkTheme,
+                  themeMode: ThemeMode.dark,
+                  home: SettingsScreen(settings: settings),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+            for (final Widget screen in const [
+              HomeScreen(),
+              HelpScreen(),
+              EmergencyScreen(),
+              DocumentManagerScreen(),
+              MedicineOrganizerScreen(),
+              AudioLibraryScreen(),
+              AudioBrowseScreen(),
+              AudioBookPlayerScreen(
+                bookId: 'book-quiet-garden',
+                autoPlay: false,
+              ),
+            ]) {
+              await tester.pumpWidget(
+                AppScope(
+                  services: services,
+                  child: MaterialApp(
+                    theme: AppTheme.light,
+                    darkTheme: activeDarkTheme,
+                    themeMode: ThemeMode.dark,
+                    home: screen,
+                  ),
+                ),
+              );
+              await tester.pumpAndSettle();
+
+              expect(tester.takeException(), isNull);
+              await expectLater(tester, meetsGuideline(textContrastGuideline));
+              await expectLater(
+                tester,
+                meetsGuideline(labeledTapTargetGuideline),
+              );
+            }
+          }
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+  });
+
+  group('HomeScreen redesign & accessibility', () {
+    testWidgets(
+      'All 4 themes on narrow XL scale have active tap semantics and pass a11y',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 720);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final List<({String name, ThemeData theme, bool dark, bool hc})>
+            themes = [
+          (name: 'light', theme: AppTheme.light, dark: false, hc: false),
+          (
+            name: 'highContrast',
+            theme: AppTheme.highContrast,
+            dark: false,
+            hc: true,
+          ),
+          (name: 'dark', theme: AppTheme.dark, dark: true, hc: false),
+          (
+            name: 'highContrastDark',
+            theme: AppTheme.highContrastDark,
+            dark: true,
+            hc: true,
+          ),
+        ];
+
+        final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+        try {
+          for (final entry in themes) {
+            SharedPreferences.setMockInitialValues({
+              'darkMode': entry.dark,
+              'contrast': entry.hc,
+              'size': 'xl',
+            });
+            final prefs = await SharedPreferences.getInstance();
+            final settings = AppSettings(prefs);
+            final services = AppServices(
+              tts: TtsService(settings: settings),
+              settings: settings,
+            );
+
+            await tester.pumpWidget(
+              AppScope(
+                services: services,
+                child: MaterialApp(
+                  theme: entry.theme,
+                  home: const MediaQuery(
+                    data: MediaQueryData(
+                      size: Size(360, 720),
+                      textScaler: TextScaler.linear(1.2),
+                    ),
+                    child: HomeScreen(),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              tester.takeException(),
+              isNull,
+              reason: 'Unexpected exception in ${entry.name}',
+            );
+
+            for (final Finder target in [
+              find.byTooltip(AppStrings.logout),
+              find.text(AppStrings.readyPrompt),
+              find.descendant(
+                of: find.byType(SingleChildScrollView),
+                matching: find.text(AppStrings.describeScene),
+              ),
+              find.text(AppStrings.readText),
+              find.text(AppStrings.documentManager),
+              find.text(AppStrings.medicineOrganizer),
+              find.text(AppStrings.audioLibrary),
+              find.text(AppStrings.emergencyAssistance),
+              find.descendant(
+                of: find.byType(AppNavBar),
+                matching: find.text(AppStrings.home),
+              ),
+              find.descendant(
+                of: find.byType(AppNavBar),
+                matching: find.text(AppStrings.describeScene),
+              ),
+              find.descendant(
+                of: find.byType(AppNavBar),
+                matching: find.text(AppStrings.settings),
+              ),
+              find.text(AppStrings.help),
+            ]) {
+              final SemanticsNode node = tester.getSemantics(target);
+              expect(
+                node.getSemanticsData().hasAction(SemanticsAction.tap),
+                isTrue,
+                reason: 'Missing tap semantics on $target in ${entry.name}',
+              );
+            }
+
+            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+            await tester.tap(find.byTooltip(AppStrings.logout));
+            await tester.pumpAndSettle();
+            expect(find.text('Log out of SightPath?'), findsOneWidget);
+            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(textContrastGuideline));
+            await tester.tap(find.text('Cancel'));
+            await tester.pumpAndSettle();
+          }
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Renders at 2.0x text scale on 320x640 without overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        await tester.pumpWidget(
+          AppScope(
+            services: services,
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const MediaQuery(
+                data: MediaQueryData(
+                  size: Size(320, 640),
+                  textScaler: TextScaler.linear(2.0),
+                ),
+                child: HomeScreen(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(AppStrings.sightPath), findsOneWidget);
+        expect(find.byType(AppNavBar), findsOneWidget);
+        expect(find.text(AppStrings.describeScene), findsNWidgets(2));
+        expect(find.text(AppStrings.readText), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Shows contextual summaries and confirms before logging out',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({
+          'guidepath_current_user': jsonEncode({
+            'id': '42',
+            'name': 'Sara Hassan',
+            'email': 'sara@example.com',
+          }),
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        await tester.pumpWidget(
+          AppScope(
+            services: services,
+            child: MaterialApp(
+              theme: AppTheme.dark,
+              routes: {
+                '/': (_) => const HomeScreen(),
+                '/auth': (_) => const AuthScreen(),
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Welcome back, Sara'), findsOneWidget);
+        expect(find.textContaining('Next: Vitamin D'), findsOneWidget);
+        expect(find.text('Resume: The Quiet Garden'), findsOneWidget);
+
+        await tester.tap(find.byTooltip(AppStrings.logout));
+        await tester.pumpAndSettle();
+        expect(find.text('Log out of SightPath?'), findsOneWidget);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeScreen), findsOneWidget);
+
+        await tester.tap(find.byTooltip(AppStrings.logout));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.logout));
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AuthScreen), findsOneWidget);
+        expect(await services.auth.isLoggedIn(), isFalse);
+      },
+    );
+  });
+
+  group('AppNavBar navigation & accessibility', () {
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/camera'),
+        (MethodCall call) async {
+          if (call.method == 'availableCameras') {
+            return <Map<String, dynamic>>[];
+          }
+          return null;
+        },
+      );
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/camera'),
+        null,
+      );
+    });
+
+    Finder navItem(String label) => find.descendant(
+          of: find.byType(AppNavBar),
+          matching: find.text(label),
+        );
+
+    bool isNavSelected(WidgetTester tester, String label) {
+      final SemanticsNode node = tester.getSemantics(navItem(label));
+      return node.getSemanticsData().flagsCollection.isSelected ==
+          Tristate.isTrue;
+    }
+
+    testWidgets(
+      'Renders 3 buttons (Home, Describe Scene, Settings) and navigates between tabs cleanly',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+        );
+
+        await tester.pumpWidget(GuidePathApp(
+          settings: settings,
+          services: services,
+        ));
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+
+        // Splash & Auth should not render the app navbar.
+        expect(find.byType(AuthScreen), findsOneWidget);
+        expect(find.byType(AppNavBar), findsNothing);
+
+        await tester.enterText(
+          find.descendant(
+            of: find.widgetWithText(AppTextField, AppStrings.email),
+            matching: find.byType(TextFormField),
+          ),
+          'user@example.com',
+        );
+        await tester.enterText(
+          find.descendant(
+            of: find.widgetWithText(AppTextField, AppStrings.password),
+            matching: find.byType(TextFormField),
+          ),
+          'password123',
+        );
+        await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+        try {
+          // Home is active on HomeScreen.
+          expect(find.byType(HomeScreen), findsOneWidget);
+          expect(find.byType(AppNavBar), findsOneWidget);
+          expect(navItem(AppStrings.home), findsOneWidget);
+          expect(navItem(AppStrings.describeScene), findsOneWidget);
+          expect(navItem(AppStrings.settings), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isTrue);
+          expect(isNavSelected(tester, AppStrings.describeScene), isFalse);
+          expect(isNavSelected(tester, AppStrings.settings), isFalse);
+
+          // Tapping Home while on Home is a no-op.
+          await tester.tap(navItem(AppStrings.home));
+          await tester.pumpAndSettle();
+          expect(find.byType(HomeScreen), findsOneWidget);
+
+          // Tap Describe Scene -> SceneCaptureScreen.
+          await tester.tap(navItem(AppStrings.describeScene));
+          await tester.pumpAndSettle();
+          expect(find.byType(SceneCaptureScreen), findsOneWidget);
+          expect(find.byType(AppNavBar), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isFalse);
+          expect(isNavSelected(tester, AppStrings.describeScene), isTrue);
+          expect(isNavSelected(tester, AppStrings.settings), isFalse);
+
+          // Tap Settings from SceneCaptureScreen -> SettingsScreen.
+          await tester.tap(navItem(AppStrings.settings));
+          await tester.pumpAndSettle();
+          expect(find.byType(SettingsScreen), findsOneWidget);
+          expect(find.byType(AppNavBar), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isFalse);
+          expect(isNavSelected(tester, AppStrings.describeScene), isFalse);
+          expect(isNavSelected(tester, AppStrings.settings), isTrue);
+
+          // Back from Settings should return directly to HomeScreen.
+          await tester.tap(find.text('Back'));
+          await tester.pumpAndSettle();
+          expect(find.byType(HomeScreen), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isTrue);
+
+          // Open Help (a sub-screen where none of the 3 tabs is selected),
+          // then use navbar to jump to Settings and back to Home.
+          await _scrollAndTap(tester, find.text(AppStrings.help));
+          expect(find.byType(HelpScreen), findsOneWidget);
+          expect(find.byType(AppNavBar), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isFalse);
+          expect(isNavSelected(tester, AppStrings.describeScene), isFalse);
+          expect(isNavSelected(tester, AppStrings.settings), isFalse);
+
+          await tester.tap(navItem(AppStrings.settings));
+          await tester.pumpAndSettle();
+          expect(find.byType(SettingsScreen), findsOneWidget);
+
+          await tester.tap(navItem(AppStrings.home));
+          await tester.pumpAndSettle();
+          expect(find.byType(HomeScreen), findsOneWidget);
+          expect(isNavSelected(tester, AppStrings.home), isTrue);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'SceneDescriptionScreen navbar switches back to SceneCaptureScreen or Home',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final settings = AppSettings(prefs);
+        final services = AppServices(
+          tts: TtsService(settings: settings),
+          settings: settings,
+          vision: _FakeVisionService(
+            result: const SceneDescriptionResult(
+              description: 'A wooden desk with a lamp.',
+              detectedItems: ['desk', 'lamp'],
+              isConfigured: true,
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          AppScope(
+            services: services,
+            child: MaterialApp(
+              onGenerateInitialRoutes: (_) => [
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: AppRoutes.home),
+                  builder: (_) => const HomeScreen(),
+                ),
+              ],
+              routes: AppRoutes.buildRoutes(settings),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final NavigatorState nav = tester.state(find.byType(Navigator));
+        nav.pushNamed(
+          AppRoutes.sceneDescription,
+          arguments: Uint8List.fromList([1, 2, 3]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SceneDescriptionScreen), findsOneWidget);
+        expect(find.byType(AppNavBar), findsOneWidget);
+
+        // Tap Describe Scene while on SceneDescriptionScreen -> SceneCaptureScreen.
+        await tester.tap(navItem(AppStrings.describeScene));
+        await tester.pumpAndSettle();
+        expect(find.byType(SceneCaptureScreen), findsOneWidget);
+
+        // Tap Home -> back to HomeScreen.
+        await tester.tap(navItem(AppStrings.home));
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'AppNavBar passes all a11y guidelines across all 4 themes and scales without overflow at 2.0x on 320x640',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final List<({String name, ThemeData theme, bool dark, bool hc})>
+            themes = [
+          (name: 'light', theme: AppTheme.light, dark: false, hc: false),
+          (
+            name: 'highContrast',
+            theme: AppTheme.highContrast,
+            dark: false,
+            hc: true,
+          ),
+          (name: 'dark', theme: AppTheme.dark, dark: true, hc: false),
+          (
+            name: 'highContrastDark',
+            theme: AppTheme.highContrastDark,
+            dark: true,
+            hc: true,
+          ),
+        ];
+
+        final SemanticsHandle semanticsHandle = tester.ensureSemantics();
+        try {
+          for (final entry in themes) {
+            SharedPreferences.setMockInitialValues({
+              'darkMode': entry.dark,
+              'contrast': entry.hc,
+            });
+            final prefs = await SharedPreferences.getInstance();
+            final settings = AppSettings(prefs);
+            final services = AppServices(
+              tts: TtsService(settings: settings),
+              settings: settings,
+            );
+
+            for (final Widget screen in [
+              const SceneCaptureScreen(),
+              const SceneDescriptionScreen(),
+              const TextCaptureScreen(),
+              SettingsScreen(
+                settings: settings,
+                bottomNavigationBar:
+                    const AppNavBar(currentTab: AppNavTab.settings),
+              ),
+            ]) {
+              await tester.pumpWidget(
+                AppScope(
+                  services: services,
+                  child: MaterialApp(
+                    theme: entry.theme,
+                    home: MediaQuery(
+                      data: const MediaQueryData(
+                        size: Size(320, 640),
+                        textScaler: TextScaler.linear(2.0),
+                      ),
+                      child: screen,
+                    ),
+                  ),
+                ),
+              );
+              await tester.pumpAndSettle();
+
+              expect(
+                tester.takeException(),
+                isNull,
+                reason: 'Overflow or error on $screen in ${entry.name}',
+              );
+              expect(find.byType(AppNavBar), findsOneWidget);
+              await expectLater(
+                tester,
+                meetsGuideline(androidTapTargetGuideline),
+              );
+              await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+              await expectLater(
+                tester,
+                meetsGuideline(labeledTapTargetGuideline),
+              );
+              await expectLater(tester, meetsGuideline(textContrastGuideline));
+            }
           }
         } finally {
           semanticsHandle.dispose();

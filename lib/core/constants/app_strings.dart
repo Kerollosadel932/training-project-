@@ -28,20 +28,33 @@ class AppStrings {
   static const String logout = 'Logout';
 
   // S1 - Home
+  static const String homeSubtitle = 'Visual assistant';
   static const String readyPrompt = 'Ready. Choose an action.';
+  static const String speakingGuidePrompt = 'Speaking welcome guide...';
+  static const String tapToStopAudio = 'Tap to stop audio';
+  static const String listenLabel = 'Listen';
+  static const String stopLabel = 'Stop';
+  static const String visionToolsSection = 'Vision tools';
+  static const String dailyToolsSection = 'Daily tools';
   static const String describeScene = 'Describe Scene';
   static const String describeSceneSubtitle = 'Hear what the camera sees';
   static const String readText = 'Read Text';
   static const String readTextSubtitle = 'Hear printed text read aloud';
   static const String hearWelcomeAgain = 'Hear welcome again';
   static const String emergencyAssistance = 'Emergency Assistance';
+  static const String emergencySubtitle = 'Quick SOS alert & emergency contacts';
   static const String documentManager = 'Document Manager';
+  static const String documentManagerSubtitle = 'Scan & organize printed pages';
   static const String medicineOrganizer = 'Medicine Organizer';
+  static const String medicineOrganizerFallbackSubtitle =
+      'Track doses & daily reminders';
   static const String audioLibrary = 'Audio Library';
+  static const String audioLibraryFallbackSubtitle =
+      'Browse & listen to audiobooks';
   static const String homeSafetyNotice =
       'SightPath can make mistakes. Do not rely on it for safety, navigation or crossing roads.';
   static const String welcomeSpokenMessage =
-      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Settings, Help, Emergency Assistance, Document Manager, Medicine Organizer, or Audio Library.';
+      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Document Manager, Medicine Organizer, Audio Library, Emergency Assistance, Settings, or Help.';
 
   // S2/S3/S4
   static const String flashOff = 'Flash Off';

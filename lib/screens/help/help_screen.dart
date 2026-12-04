@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/constants/app_strings.dart';
-import '../../core/theme/app_colors.dart';
 import '../../services/tts_service.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/pill_back_button.dart';
 
 class _HelpTopic {
@@ -108,8 +108,13 @@ class _HelpScreenState extends State<HelpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
 
     return Scaffold(
       body: SafeArea(
@@ -142,20 +147,21 @@ class _HelpScreenState extends State<HelpScreen> {
                       _playingSectionIndex == -1
                           ? Icons.stop
                           : Icons.volume_up,
-                      color: AppColors.white,
+                      color: onPrimary,
                     ),
                     label: Text(
                       _playingSectionIndex == -1
                           ? 'Stop full guide'
                           : 'Listen to full guide',
-                      style: const TextStyle(
-                        color: AppColors.white,
+                      style: TextStyle(
+                        color: onPrimary,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
+                      foregroundColor: onPrimary,
                       minimumSize: const Size.fromHeight(54),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -170,10 +176,10 @@ class _HelpScreenState extends State<HelpScreen> {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       decoration: BoxDecoration(
-                        color: AppColors.white,
+                        color: cardBg,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: expanded ? primary : AppColors.borderGray,
+                          color: expanded ? primary : scheme.outlineVariant,
                           width: expanded ? 1.8 : 1.2,
                         ),
                       ),
@@ -276,6 +282,7 @@ class _HelpScreenState extends State<HelpScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: const AppNavBar(),
     );
   }
 }

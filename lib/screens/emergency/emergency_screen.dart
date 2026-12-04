@@ -7,6 +7,7 @@ import '../../core/utils/validators.dart';
 import '../../data/models/emergency_contact.dart';
 import '../../data/models/emergency_info.dart';
 import '../../services/emergency_service.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/pill_back_button.dart';
 
 class EmergencyScreen extends StatefulWidget {
@@ -129,8 +130,16 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color emergencyRed = isDark ? AppColors.darkRed : AppColors.red;
+    final Color emergencySoftRed =
+        isDark ? AppColors.darkSoftRed : AppColors.softRed;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
+    final Color mutedColor = scheme.onSurfaceVariant;
 
     return Scaffold(
       body: SafeArea(
@@ -165,9 +174,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                             vertical: 20,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.softRed,
+                            color: emergencySoftRed,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: AppColors.red, width: 2),
+                            border: Border.all(color: emergencyRed, width: 2),
                           ),
                           child: Column(
                             children: [
@@ -200,21 +209,21 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              const Text(
+                              Text(
                                 'Tap SOS to request emergency help',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.red,
+                                  color: emergencyRed,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
+                              Text(
                                 'You will be asked to confirm first',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: AppColors.muted,
+                                  color: mutedColor,
                                   fontSize: 13,
                                 ),
                               ),
@@ -226,20 +235,20 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppColors.white,
+                              color: cardBg,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: AppColors.red,
+                                color: emergencyRed,
                                 width: 1.8,
                               ),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Text(
+                                Text(
                                   'Send emergency alert now?',
                                   style: TextStyle(
-                                    color: AppColors.red,
+                                    color: emergencyRed,
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -337,12 +346,18 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: _sosDispatched
-                                  ? AppColors.softGreen
-                                  : AppColors.softYellow,
+                                  ? (isDark
+                                      ? AppColors.darkSoftGreen
+                                      : AppColors.softGreen)
+                                  : (isDark
+                                      ? AppColors.darkSoftYellow
+                                      : AppColors.softYellow),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: _sosDispatched
-                                    ? AppColors.green
+                                    ? (isDark
+                                        ? AppColors.darkGreen
+                                        : AppColors.green)
                                     : AppColors.yellow,
                                 width: 1.5,
                               ),
@@ -370,13 +385,13 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: AppColors.offWhite,
+                              color: scheme.surfaceContainer,
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.borderGray),
+                              border: Border.all(color: scheme.outlineVariant),
                             ),
-                            child: const Text(
+                            child: Text(
                               'No emergency contacts saved yet. Tap + Add Contact to add one.',
-                              style: TextStyle(color: AppColors.muted),
+                              style: TextStyle(color: mutedColor),
                             ),
                           )
                         else
@@ -388,7 +403,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                 vertical: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.white,
+                                color: cardBg,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: navy,
@@ -413,9 +428,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                         const SizedBox(height: 2),
                                         Text(
                                           contact.phone,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 13,
-                                            color: AppColors.muted,
+                                            color: mutedColor,
                                           ),
                                         ),
                                       ],
@@ -452,15 +467,15 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                                         horizontal: 14,
                                       ),
                                       shape: const StadiumBorder(),
-                                      side: const BorderSide(
-                                        color: AppColors.red,
+                                      side: BorderSide(
+                                        color: emergencyRed,
                                         width: 1.5,
                                       ),
                                     ),
-                                    child: const Text(
+                                    child: Text(
                                       'Delete',
                                       style: TextStyle(
-                                        color: AppColors.red,
+                                        color: emergencyRed,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -525,14 +540,14 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: AppColors.offWhite,
+                            color: scheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(color: primary, width: 1.4),
                           ),
                           child: _info.isEmpty
-                              ? const Text(
+                              ? Text(
                                   'No emergency information saved yet. Tap Edit to add your medical details and note.',
-                                  style: TextStyle(color: AppColors.muted),
+                                  style: TextStyle(color: mutedColor),
                                 )
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -563,6 +578,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: const AppNavBar(),
     );
   }
 

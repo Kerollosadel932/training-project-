@@ -54,6 +54,7 @@ class CameraViewport extends StatelessWidget {
                   ),
                   child: Text(
                     instructionLabel,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: AppColors.white,
                       fontWeight: FontWeight.w600,
@@ -98,54 +99,67 @@ class CameraViewport extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 60),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.videocam_off_outlined,
-              color: Colors.white70,
-              size: 40,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              cameraService.statusMessage ?? 'Camera unavailable',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: cameraService.initialize,
-                  icon: const Icon(Icons.refresh, size: 16, color: AppColors.white),
-                  label: const Text(
-                    'Retry camera',
-                    style: TextStyle(color: AppColors.white),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 60),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.videocam_off_outlined,
+                    color: Colors.white70,
+                    size: 40,
                   ),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.white54),
+                  const SizedBox(height: 10),
+                  Text(
+                    cameraService.statusMessage ?? 'Camera unavailable',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
-                ),
-                if (onPickImage != null)
-                  ElevatedButton.icon(
-                    onPressed: onPickImage,
-                    icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: const Text('Choose image'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.yellow,
-                      foregroundColor: AppColors.navy,
-                      minimumSize: const Size(0, 38),
-                    ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: cameraService.initialize,
+                        icon: const Icon(
+                          Icons.refresh,
+                          size: 16,
+                          color: AppColors.white,
+                        ),
+                        label: const Text(
+                          'Retry camera',
+                          style: TextStyle(color: AppColors.white),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          side: const BorderSide(color: Colors.white54),
+                        ),
+                      ),
+                      if (onPickImage != null)
+                        ElevatedButton.icon(
+                          onPressed: onPickImage,
+                          icon:
+                              const Icon(Icons.photo_library_outlined, size: 16),
+                          label: const Text('Choose image'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.yellow,
+                            foregroundColor: AppColors.navy,
+                            minimumSize: const Size(48, 48),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_strings.dart';
 import '../../core/routes/app_routes.dart';
+import '../../widgets/app_nav_bar.dart';
 import '../../widgets/camera_capture_view.dart';
 
 class TextCaptureScreen extends StatelessWidget {
@@ -18,6 +19,7 @@ class TextCaptureScreen extends StatelessWidget {
       captureButtonLabel: AppStrings.captureText,
       captureIcon: Icons.description,
       showDashedFrame: true,
+      bottomNavigationBar: const AppNavBar(),
       onImageCaptured: (Uint8List bytes) {
         Navigator.pushReplacementNamed(
           context,

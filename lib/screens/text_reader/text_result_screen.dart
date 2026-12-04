@@ -75,8 +75,13 @@ class _TextResultScreenState extends State<TextResultScreen> {
   Widget build(BuildContext context) {
     final AppServices services = AppScope.of(context);
     final TtsService tts = services.tts;
-    final Color navy = Theme.of(context).colorScheme.onSurface;
-    final Color primary = Theme.of(context).colorScheme.primary;
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final Color navy = scheme.onSurface;
+    final Color primary = scheme.primary;
+    final Color onPrimary = scheme.onPrimary;
+    final bool isDark = theme.brightness == Brightness.dark;
+    final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
 
     return Scaffold(
       body: SafeArea(
@@ -111,20 +116,22 @@ class _TextResultScreenState extends State<TextResultScreen> {
                   ValueListenableBuilder<TtsPlaybackState>(
                     valueListenable: tts.state,
                     builder: (context, playbackState, _) =>
-                        _buildStatusBanner(playbackState),
+                        _buildStatusBanner(playbackState, scheme, isDark),
                   ),
                   const SizedBox(height: 12),
                   Expanded(
-                    child: _buildTextPanel(tts, navy),
+                    child: _buildTextPanel(tts, navy, cardBg, scheme, isDark),
                   ),
                   const SizedBox(height: 8),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.info_outline, size: 18, color: AppColors.muted),
-                      SizedBox(width: 6),
+                      Icon(Icons.info_outline,
+                          size: 18, color: scheme.onSurfaceVariant),
+                      const SizedBox(width: 6),
                       Text(
                         AppStrings.recognitionWarning,
-                        style: TextStyle(color: AppColors.muted, fontSize: 13),
+                        style: TextStyle(
+                            color: scheme.onSurfaceVariant, fontSize: 13),
                       ),
                     ],
                   ),
@@ -155,20 +162,21 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                                   _ocrResult!.lines))),
                                   icon: Icon(
                                     isPlaying ? Icons.pause : Icons.play_arrow,
-                                    color: AppColors.white,
+                                    color: onPrimary,
                                   ),
                                   label: Text(
                                     isPlaying
                                         ? AppStrings.pause
                                         : AppStrings.resume,
-                                    style: const TextStyle(
-                                      color: AppColors.white,
+                                    style: TextStyle(
+                                      color: onPrimary,
                                       fontWeight: FontWeight.w700,
                                       fontSize: 16,
                                     ),
                                   ),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primary,
+                                    foregroundColor: onPrimary,
                                     minimumSize: const Size.fromHeight(52),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -190,7 +198,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                     ),
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.white,
+                                    backgroundColor: scheme.surface,
                                     minimumSize: const Size.fromHeight(52),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -216,7 +224,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                               ),
                             ),
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: AppColors.white,
+                              backgroundColor: scheme.surface,
                               minimumSize: const Size.fromHeight(50),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -238,7 +246,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                     );
                                   },
                                   style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.white,
+                                    backgroundColor: scheme.surface,
                                     minimumSize: const Size.fromHeight(52),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
@@ -286,7 +294,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                     ),
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppColors.white,
+                                    backgroundColor: scheme.surface,
                                     minimumSize: const Size.fromHeight(52),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -311,12 +319,19 @@ class _TextResultScreenState extends State<TextResultScreen> {
     );
   }
 
-  Widget _buildStatusBanner(TtsPlaybackState playbackState) {
+  Widget _buildStatusBanner(
+    TtsPlaybackState playbackState,
+    ColorScheme scheme,
+    bool isDark,
+  ) {
     final bool hasError =
         !_loading && (_ocrResult?.errorMessage != null || !(_ocrResult?.hasText ?? false));
-    final Color bg = hasError ? AppColors.softYellow : AppColors.softGreen;
-    final Color border = hasError ? AppColors.yellow : AppColors.green;
-    final Color textCol = hasError ? AppColors.navy : AppColors.green;
+    final Color green = isDark ? AppColors.darkGreen : AppColors.green;
+    final Color bg = hasError
+        ? (isDark ? AppColors.darkSoftYellow : AppColors.softYellow)
+        : (isDark ? AppColors.darkSoftGreen : AppColors.softGreen);
+    final Color border = hasError ? AppColors.yellow : green;
+    final Color textCol = hasError ? scheme.onSurface : green;
 
     final String statusText;
     if (_loading) {
@@ -376,13 +391,19 @@ class _TextResultScreenState extends State<TextResultScreen> {
     );
   }
 
-  Widget _buildTextPanel(TtsService tts, Color navy) {
+  Widget _buildTextPanel(
+    TtsService tts,
+    Color navy,
+    Color cardBg,
+    ColorScheme scheme,
+    bool isDark,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderGray, width: 1.5),
+        border: Border.all(color: scheme.outlineVariant, width: 1.5),
       ),
       child: _loading
           ? const Center(
@@ -424,7 +445,9 @@ class _TextResultScreenState extends State<TextResultScreen> {
                             ),
                             decoration: active
                                 ? BoxDecoration(
-                                    color: AppColors.highlightYellow,
+                                    color: isDark
+                                        ? AppColors.darkHighlightYellow
+                                        : AppColors.highlightYellow,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color: AppColors.yellow,

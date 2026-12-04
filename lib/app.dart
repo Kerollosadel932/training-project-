@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +9,7 @@ import 'core/constants/app_strings.dart';
 import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'services/tts_service.dart';
+import 'widgets/app_nav_bar.dart';
 
 class GuidePathApp extends StatefulWidget {
   const GuidePathApp({
@@ -88,7 +91,10 @@ class _GuidePathAppState extends State<GuidePathApp> {
               body: Center(child: CircularProgressIndicator()),
             );
           }
-          return SettingsScreen(settings: snapshot.data!);
+          return SettingsScreen(
+            settings: snapshot.data!,
+            bottomNavigationBar: const AppNavBar(currentTab: AppNavTab.settings),
+          );
         },
       ),
     );
@@ -117,6 +123,7 @@ class _GuidePathAppState extends State<GuidePathApp> {
 
   Widget _buildMaterialApp(AppSettings? settings) {
     final bool highContrast = settings?.contrast ?? false;
+    final bool darkMode = settings?.darkMode ?? false;
     final double scale =
         settings == null ? 1.0 : (AppSettings.textScales[settings.size] ?? 1.0);
 
@@ -124,15 +131,19 @@ class _GuidePathAppState extends State<GuidePathApp> {
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
       theme: highContrast ? AppTheme.highContrast : AppTheme.light,
-      darkTheme: highContrast ? AppTheme.highContrast : AppTheme.light,
-      themeMode: ThemeMode.light,
+      darkTheme: highContrast ? AppTheme.highContrastDark : AppTheme.dark,
+      themeMode: darkMode ? ThemeMode.dark : ThemeMode.light,
       initialRoute: AppRoutes.splash,
       routes: _routes,
       builder: (context, child) {
         if (child == null) return const SizedBox.shrink();
+        final double systemScale =
+            MediaQuery.textScalerOf(context).scale(1.0);
+        final double effectiveScale =
+            systemScale > 1.0 ? math.max(systemScale, scale) : scale;
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(scale),
+            textScaler: TextScaler.linear(effectiveScale),
           ),
           child: child,
         );
