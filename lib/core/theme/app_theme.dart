@@ -10,20 +10,25 @@ class AppTheme {
 
   static final ThemeData light = _build(Brightness.light);
   static final ThemeData dark = _build(Brightness.dark);
+  static final ThemeData highContrast = _build(Brightness.light, highContrast: true);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, {bool highContrast = false}) {
     final bool isLight = brightness == Brightness.light;
 
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
-      primary: isLight ? AppColors.blue : AppColors.lightBlue,
+      primary: highContrast
+          ? AppColors.highContrastBlue
+          : (isLight ? AppColors.blue : AppColors.lightBlue),
       onPrimary: isLight ? AppColors.white : AppColors.darkSurface,
       secondary: AppColors.yellow,
-      onSecondary: AppColors.blue,
+      onSecondary: highContrast ? AppColors.black : AppColors.blue,
       error: AppColors.error,
       onError: AppColors.white,
       surface: isLight ? AppColors.white : AppColors.darkSurface,
-      onSurface: isLight ? AppColors.black : AppColors.white,
+      onSurface: highContrast
+          ? AppColors.black
+          : (isLight ? AppColors.navy : AppColors.white),
     );
 
     final ThemeData base = ThemeData(

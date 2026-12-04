@@ -172,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(children: [
-                        _bold('Speech language'),
+                        Flexible(child: _bold('Speech language')),
                         const SizedBox(width: 8),
                         Text('(optional)',
                             style: TextStyle(fontSize: 12, color: muted)),
@@ -250,7 +250,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _bold('Speech rate'),
+            Flexible(child: _bold('Speech rate')),
+            const SizedBox(width: 8),
             Text(AppSettings.rateNames[s.rate],
                 style: TextStyle(fontSize: 13, color: navy)),
           ],
@@ -368,7 +369,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        _bold(label),
+        Expanded(child: _bold(label)),
         Row(children: [
           Text(value ? 'On' : 'Off', style: TextStyle(color: navy)),
           const SizedBox(width: 8),

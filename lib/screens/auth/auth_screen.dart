@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/routes/app_routes.dart';
@@ -25,7 +26,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
-  final AuthRepository _repository = const AuthRepository();
 
   bool _isLogin = true;
   bool _isLoading = false;
@@ -57,23 +57,33 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
+    final AuthService auth = AppScope.of(context).auth;
     final String email = _emailController.text.trim();
     final String password = _passwordController.text;
 
     if (_isLogin) {
-      await _repository.login(email: email, password: password);
+      final AuthResult result =
+          await auth.login(email: email, password: password);
       if (!mounted) return;
       setState(() => _isLoading = false);
+      if (!result.success) {
+        _showMessage(result.message ?? 'Login failed');
+        return;
+      }
       _showMessage(AppStrings.welcomeBack);
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else {
-      await _repository.register(
+      final AuthResult result = await auth.register(
         name: _nameController.text.trim(),
         email: email,
         password: password,
       );
       if (!mounted) return;
       setState(() => _isLoading = false);
+      if (!result.success) {
+        _showMessage(result.message ?? 'Registration failed');
+        return;
+      }
       _showMessage(AppStrings.accountCreated);
       _switchTab(true);
     }
@@ -168,8 +178,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         const SizedBox(height: 16),
                         SocialIconsRow(
-                          onTap: (provider) =>
-                              _showMessage('$provider sign-in (demo)'),
+                          onTap: (provider) => _showMessage(
+                            '$provider sign-in is not configured for this local build. Please use email and password.',
+                          ),
                         ),
                       ],
                     ),

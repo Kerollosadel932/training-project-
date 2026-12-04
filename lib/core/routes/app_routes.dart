@@ -1,9 +1,20 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
+import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
 
 import '../../screens/auth/auth_screen.dart';
 import '../../screens/auth/forgot_password_screen.dart';
+import '../../screens/documents/document_detail_screen.dart';
+import '../../screens/documents/document_manager_screen.dart';
+import '../../screens/emergency/emergency_screen.dart';
+import '../../screens/help/help_screen.dart';
 import '../../screens/home/home_screen.dart';
+import '../../screens/scene/scene_capture_screen.dart';
+import '../../screens/scene/scene_description_screen.dart';
 import '../../screens/splash/splash_screen.dart';
+import '../../screens/text_reader/text_capture_screen.dart';
+import '../../screens/text_reader/text_result_screen.dart';
 
 class AppRoutes {
   const AppRoutes._();
@@ -12,11 +23,46 @@ class AppRoutes {
   static const String auth = '/auth';
   static const String forgotPassword = '/forgot-password';
   static const String home = '/home';
+  static const String sceneCapture = '/scene-capture';
+  static const String sceneDescription = '/scene-description';
+  static const String textCapture = '/text-capture';
+  static const String textResult = '/text-result';
+  static const String emergency = '/emergency';
+  static const String documents = '/documents';
+  static const String documentDetail = '/document-detail';
+  static const String settings = '/settings';
+  static const String help = '/help';
 
-  static Map<String, WidgetBuilder> get routes => {
+  static Map<String, WidgetBuilder> get routes => buildRoutes();
+
+  static Map<String, WidgetBuilder> buildRoutes([
+    AppSettings? appSettings,
+    WidgetBuilder? fallbackSettingsBuilder,
+  ]) =>
+      {
         splash: (_) => const SplashScreen(),
         auth: (_) => const AuthScreen(),
         forgotPassword: (_) => const ForgotPasswordScreen(),
         home: (_) => const HomeScreen(),
+        sceneCapture: (_) => const SceneCaptureScreen(),
+        sceneDescription: (context) => SceneDescriptionScreen(
+              imageBytes:
+                  ModalRoute.of(context)?.settings.arguments as Uint8List?,
+            ),
+        textCapture: (_) => const TextCaptureScreen(),
+        textResult: (context) => TextResultScreen(
+              imageBytes:
+                  ModalRoute.of(context)?.settings.arguments as Uint8List?,
+            ),
+        emergency: (_) => const EmergencyScreen(),
+        documents: (_) => const DocumentManagerScreen(),
+        documentDetail: (context) => DocumentDetailScreen(
+              documentId:
+                  ModalRoute.of(context)?.settings.arguments as String?,
+            ),
+        settings: appSettings != null
+            ? (_) => SettingsScreen(settings: appSettings)
+            : (fallbackSettingsBuilder ?? (_) => const SizedBox.shrink()),
+        help: (_) => const HelpScreen(),
       };
 }

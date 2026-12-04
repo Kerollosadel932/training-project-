@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/routes/app_routes.dart';
 import '../../widgets/brand_name.dart';
@@ -20,11 +21,17 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer(const Duration(seconds: 2), () {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, AppRoutes.auth);
-      }
-    });
+    _timer = Timer(const Duration(seconds: 2), _navigateNext);
+  }
+
+  Future<void> _navigateNext() async {
+    if (!mounted) return;
+    final bool loggedIn = await AppScope.of(context).auth.isLoggedIn();
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(
+      context,
+      loggedIn ? AppRoutes.home : AppRoutes.auth,
+    );
   }
 
   @override

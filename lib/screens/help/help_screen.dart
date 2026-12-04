@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app_services.dart';
+import '../../core/constants/app_dimens.dart';
+import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_colors.dart';
+import '../../services/tts_service.dart';
+import '../../widgets/pill_back_button.dart';
+
+class _HelpTopic {
+  const _HelpTopic({
+    required this.title,
+    required this.lines,
+  });
+
+  final String title;
+  final List<String> lines;
+}
+
+class HelpScreen extends StatefulWidget {
+  const HelpScreen({super.key});
+
+  @override
+  State<HelpScreen> createState() => _HelpScreenState();
+}
+
+class _HelpScreenState extends State<HelpScreen> {
+  static const List<_HelpTopic> _topics = [
+    _HelpTopic(
+      title: 'Getting started',
+      lines: [
+        '1. Choose Describe Scene or Read Text from the SightPath home screen.',
+        '2. Allow camera permission when prompted so the app can capture photos.',
+        '3. Use Settings anytime to adjust speech rate, language, text size, or high contrast.',
+      ],
+    ),
+    _HelpTopic(
+      title: 'Describe a scene',
+      lines: [
+        '1. Open Describe Scene.',
+        '2. Point the phone forward.',
+        '3. Tap Capture and listen.',
+      ],
+    ),
+    _HelpTopic(
+      title: 'Read text',
+      lines: [
+        '1. Open Read Text.',
+        '2. Hold steady above the printed page.',
+        '3. Tap Capture Text, then use Pause, Stop, or Replay from start.',
+      ],
+    ),
+    _HelpTopic(
+      title: 'Tips for good photos',
+      lines: [
+        '1. Use bright, even lighting when possible.',
+        '2. Keep the camera lens clean and hold steady for one second before tapping Capture.',
+        '3. Turn on Flash in dim rooms if your device supports it.',
+      ],
+    ),
+    _HelpTopic(
+      title: 'Screen reader tips',
+      lines: [
+        '1. All primary actions have clear accessibility labels for TalkBack and VoiceOver.',
+        '2. Enable High contrast or Extra large text in Settings if needed.',
+      ],
+    ),
+    _HelpTopic(
+      title: 'Limits and safety',
+      lines: [
+        '1. SightPath and OCR recognition can make mistakes or miss details.',
+        '2. Do not rely on the app for safety, navigation, or crossing roads.',
+      ],
+    ),
+  ];
+
+  int _expandedIndex = 1; // Matches Canva screenshot: "Describe a scene" open
+  int? _playingSectionIndex;
+
+  Future<void> _playFullGuide() async {
+    final TtsService tts = AppScope.of(context).tts;
+    if (tts.state.value == TtsPlaybackState.playing &&
+        _playingSectionIndex == -1) {
+      await tts.stop();
+      setState(() => _playingSectionIndex = null);
+      return;
+    }
+    setState(() => _playingSectionIndex = -1);
+    final List<String> allLines = [
+      for (final topic in _topics) ...[topic.title, ...topic.lines],
+    ];
+    await tts.speakLines(allLines);
+    if (mounted) setState(() => _playingSectionIndex = null);
+  }
+
+  Future<void> _playSection(int index) async {
+    final TtsService tts = AppScope.of(context).tts;
+    if (tts.state.value == TtsPlaybackState.playing &&
+        _playingSectionIndex == index) {
+      await tts.stop();
+      setState(() => _playingSectionIndex = null);
+      return;
+    }
+    setState(() => _playingSectionIndex = index);
+    await tts.speakLines([_topics[index].title, ..._topics[index].lines]);
+    if (mounted) setState(() => _playingSectionIndex = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color navy = Theme.of(context).colorScheme.onSurface;
+    final Color primary = Theme.of(context).colorScheme.primary;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: PillBackButton(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppStrings.help,
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      color: navy,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: _playFullGuide,
+                    icon: Icon(
+                      _playingSectionIndex == -1
+                          ? Icons.stop
+                          : Icons.volume_up,
+                      color: AppColors.white,
+                    ),
+                    label: Text(
+                      _playingSectionIndex == -1
+                          ? 'Stop full guide'
+                          : 'Listen to full guide',
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      minimumSize: const Size.fromHeight(54),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ...List.generate(_topics.length, (index) {
+                    final _HelpTopic topic = _topics[index];
+                    final bool expanded = _expandedIndex == index;
+                    final bool playingThis = _playingSectionIndex == index;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: expanded ? primary : AppColors.borderGray,
+                          width: expanded ? 1.8 : 1.2,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => setState(() {
+                              _expandedIndex = expanded ? -1 : index;
+                            }),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 15,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      topic.title,
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        color: navy,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    expanded
+                                        ? Icons.keyboard_arrow_up
+                                        : Icons.keyboard_arrow_down,
+                                    color: primary,
+                                    size: 26,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (expanded)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ...topic.lines.map(
+                                    (line) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 6),
+                                      child: Text(
+                                        line,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          color: navy,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    onPressed: () => _playSection(index),
+                                    icon: Icon(
+                                      playingThis
+                                          ? Icons.stop
+                                          : Icons.volume_up,
+                                      color: primary,
+                                    ),
+                                    label: Text(
+                                      playingThis
+                                          ? 'Stop'
+                                          : 'Play this section',
+                                      style: TextStyle(
+                                        color: navy,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size(0, 44),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 18,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                      side: BorderSide(
+                                        color: primary,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

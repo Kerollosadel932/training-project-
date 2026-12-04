@@ -1,0 +1,376 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+
+import '../../core/app_services.dart';
+import '../../core/constants/app_dimens.dart';
+import '../../core/constants/app_strings.dart';
+import '../../core/routes/app_routes.dart';
+import '../../core/theme/app_colors.dart';
+import '../../data/models/scene_description_result.dart';
+import '../../widgets/pill_back_button.dart';
+import '../../widgets/safety_banner.dart';
+
+class SceneDescriptionScreen extends StatefulWidget {
+  const SceneDescriptionScreen({super.key, this.imageBytes});
+
+  final Uint8List? imageBytes;
+
+  @override
+  State<SceneDescriptionScreen> createState() => _SceneDescriptionScreenState();
+}
+
+class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
+  SceneDescriptionResult? _result;
+  bool _loading = true;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _analyzeScene();
+    }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  Future<void> _analyzeScene() async {
+    final Uint8List? bytes = widget.imageBytes;
+    if (bytes == null || bytes.isEmpty) {
+      setState(() {
+        _loading = false;
+        _result = const SceneDescriptionResult(
+          description: '',
+          detectedItems: [],
+          isConfigured: false,
+          errorMessage: 'No photo was provided. Capture a photo first.',
+        );
+      });
+      return;
+    }
+
+    setState(() => _loading = true);
+    final AppServices services = AppScope.of(context);
+    final String lang = services.settings?.lang ?? 'en';
+    final SceneDescriptionResult res =
+        await services.vision.describeScene(bytes, languageCode: lang);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _result = res;
+    });
+    if (res.hasContent) {
+      await services.tts.speak(res.description);
+    }
+  }
+
+  Future<void> _replay() async {
+    final String text = _result?.description ?? '';
+    if (text.isEmpty) return;
+    await AppScope.of(context).tts.speak(text);
+  }
+
+  Future<void> _stop() async {
+    await AppScope.of(context).tts.stop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color navy = Theme.of(context).colorScheme.onSurface;
+    final Color primary = Theme.of(context).colorScheme.primary;
+    final Uint8List? bytes = widget.imageBytes;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PillBackButton(
+                      onPressed: () async {
+                        await _stop();
+                        if (context.mounted) Navigator.maybePop(context);
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppStrings.sceneDescription,
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      color: navy,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    height: 120,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: AppColors.cameraBg,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: bytes != null && bytes.isNotEmpty
+                        ? Image.memory(
+                            bytes,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Text(
+                                'Captured photo',
+                                style: TextStyle(color: AppColors.white),
+                              ),
+                            ),
+                          )
+                        : const Center(
+                            child: Text(
+                              'No captured photo',
+                              style: TextStyle(color: AppColors.white),
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 14),
+                  _buildDescriptionCard(navy),
+                  const SizedBox(height: 14),
+                  if (_result != null && _result!.detectedItems.isNotEmpty) ...[
+                    Text(
+                      AppStrings.detectedItems,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: navy,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      children: _result!.detectedItems
+                          .map(
+                            (item) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.white,
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(color: primary, width: 1.5),
+                              ),
+                              child: Text(
+                                item,
+                                style: TextStyle(
+                                  color: navy,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  const SafetyBanner(message: AppStrings.sceneSafetyNotice),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              (_result?.hasContent ?? false) ? _replay : null,
+                          icon: const Icon(Icons.replay, color: AppColors.white),
+                          label: const Text(
+                            AppStrings.replay,
+                            style: TextStyle(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primary,
+                            minimumSize: const Size.fromHeight(54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _stop,
+                          icon: Icon(Icons.stop, color: primary),
+                          label: Text(
+                            AppStrings.stop,
+                            style: TextStyle(
+                              color: navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: AppColors.white,
+                            minimumSize: const Size.fromHeight(54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            side: BorderSide(color: primary, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await _stop();
+                            if (!context.mounted) return;
+                            Navigator.pushReplacementNamed(
+                              context,
+                              AppRoutes.sceneCapture,
+                            );
+                          },
+                          icon: Icon(Icons.refresh, color: primary),
+                          label: Text(
+                            AppStrings.describeAgain,
+                            style: TextStyle(
+                              color: navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: AppColors.white,
+                            minimumSize: const Size.fromHeight(54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            side: BorderSide(color: primary, width: 1.5),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await _stop();
+                            if (!context.mounted) return;
+                            Navigator.popUntil(
+                              context,
+                              ModalRoute.withName(AppRoutes.home),
+                            );
+                          },
+                          icon: Icon(Icons.home, color: primary),
+                          label: Text(
+                            AppStrings.home,
+                            style: TextStyle(
+                              color: navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: AppColors.white,
+                            minimumSize: const Size.fromHeight(54),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            side: BorderSide(color: primary, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDescriptionCard(Color navy) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderGray, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppStrings.whatCameraSees,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: navy,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Row(
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(width: 14),
+                  Expanded(child: Text('Analyzing captured scene...')),
+                ],
+              ),
+            )
+          else if (_result == null || !_result!.hasContent)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _result?.errorMessage ??
+                      'No scene description is available for this photo.',
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: navy,
+                    height: 1.4,
+                  ),
+                ),
+                if (_result?.isConfigured ?? false) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _analyzeScene,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ],
+            )
+          else
+            Text(
+              _result!.description,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: navy,
+                height: 1.35,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

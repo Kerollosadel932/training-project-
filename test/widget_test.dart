@@ -1,11 +1,364 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:guidepath/app.dart';
+import 'package:guidepath/core/app_services.dart';
+import 'package:guidepath/core/constants/app_strings.dart';
+import 'package:guidepath/core/utils/validators.dart';
+import 'package:guidepath/data/models/ocr_result.dart';
+import 'package:guidepath/data/models/scanned_document.dart';
+import 'package:guidepath/data/models/scene_description_result.dart';
+import 'package:guidepath/data/repositories/auth_repository.dart';
+import 'package:guidepath/screens/documents/document_detail_screen.dart';
+import 'package:guidepath/screens/scene/scene_description_screen.dart';
+import 'package:guidepath/screens/text_reader/text_result_screen.dart';
+import 'package:guidepath/services/ocr_service.dart';
+import 'package:guidepath/services/tts_service.dart';
+import 'package:guidepath/services/vision_service.dart';
+import 'package:guidepath/widgets/app_text_field.dart';
+import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeVisionService implements VisionService {
+  _FakeVisionService({required this.result});
+  final SceneDescriptionResult result;
+
+  @override
+  bool get isConfigured => result.isConfigured;
+
+  @override
+  Future<SceneDescriptionResult> describeScene(
+    Uint8List imageBytes, {
+    String languageCode = 'en',
+  }) async =>
+      result;
+}
+
+class _FakeOcrService implements OcrService {
+  _FakeOcrService({required this.result});
+  final OcrResult result;
+
+  @override
+  Future<OcrResult> recognizeText(
+    Uint8List imageBytes, {
+    String languageCode = 'en',
+  }) async =>
+      result;
+}
+
+Future<void> _loginToHome(WidgetTester tester, AppServices services) async {
+  await tester.pumpWidget(GuidePathApp(
+    settings: services.settings,
+    services: services,
+  ));
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+
+  await tester.enterText(
+    find.descendant(
+      of: find.widgetWithText(AppTextField, AppStrings.email),
+      matching: find.byType(TextFormField),
+    ),
+    'user@example.com',
+  );
+  await tester.enterText(
+    find.descendant(
+      of: find.widgetWithText(AppTextField, AppStrings.password),
+      matching: find.byType(TextFormField),
+    ),
+    'password123',
+  );
+  await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('shows login screen after splash', (WidgetTester tester) async {
+  group('Validators', () {
+    test('validates phone numbers properly', () {
+      expect(Validators.phone(''), isNotNull);
+      expect(Validators.phone('123'), isNotNull);
+      expect(Validators.phone('+20 100 123 4567'), isNull);
+    });
+  });
+
+  group('AuthRepository', () {
+    test('registers user, validates password, and persists session', () async {
+      SharedPreferences.setMockInitialValues({});
+      const AuthRepository repo = AuthRepository();
+
+      expect(await repo.isLoggedIn(), isFalse);
+      final AuthResult reg = await repo.register(
+        name: 'Ahmed Ali',
+        email: 'ahmed@example.com',
+        password: 'secret123',
+      );
+      expect(reg.success, isTrue);
+
+      final AuthResult badLogin = await repo.login(
+        email: 'ahmed@example.com',
+        password: 'wrong',
+      );
+      expect(badLogin.success, isFalse);
+
+      final AuthResult okLogin = await repo.login(
+        email: 'ahmed@example.com',
+        password: 'secret123',
+      );
+      expect(okLogin.success, isTrue);
+      expect(await repo.isLoggedIn(), isTrue);
+
+      await repo.logout();
+      expect(await repo.isLoggedIn(), isFalse);
+    });
+  });
+
+  testWidgets('shows login screen after splash when logged out', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const GuidePathApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('Login'), findsWidgets);
+  });
+
+  testWidgets('navigates directly to SightPath Home when already logged in', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'guidepath_current_user': jsonEncode({
+        'id': '1',
+        'name': 'User',
+        'email': 'user@example.com',
+      }),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+    );
+
+    await tester.pumpWidget(GuidePathApp(settings: settings, services: services));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.sightPath), findsOneWidget);
+    expect(find.text(AppStrings.describeScene), findsOneWidget);
+    expect(find.text(AppStrings.readText), findsOneWidget);
+  });
+
+  testWidgets('Home -> Settings & Help navigation and persistence', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+    );
+
+    await _loginToHome(tester, services);
+    expect(find.text(AppStrings.sightPath), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.settings));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await tester.tap(find.text('Extra large'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('size'), 'xl');
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.sightPath), findsOneWidget);
+
+    await tester.ensureVisible(find.text(AppStrings.help));
+    await tester.tap(find.text(AppStrings.help));
+    await tester.pumpAndSettle();
+    expect(find.text('Listen to full guide'), findsOneWidget);
+    expect(find.text('Play this section'), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.sightPath), findsOneWidget);
+  });
+
+  testWidgets('Emergency Assistance: SOS confirmation & contact CRUD persist', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+    );
+
+    await _loginToHome(tester, services);
+    await tester.ensureVisible(find.text(AppStrings.emergencyAssistance));
+    await tester.tap(find.text(AppStrings.emergencyAssistance));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Send emergency alert now?'), findsNothing);
+    await tester.tap(find.text('SOS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send emergency alert now?'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send emergency alert now?'), findsNothing);
+
+    await tester.ensureVisible(find.text('Add Contact'));
+    await tester.tap(find.text('Add Contact'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Contact name'),
+      'Mona Ahmed',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Phone number'),
+      '+20 100 123 4567',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mona Ahmed'), findsOneWidget);
+    final savedContacts = await services.emergencyRepository.getContacts();
+    expect(savedContacts.length, 1);
+    expect(savedContacts.first.name, 'Mona Ahmed');
+
+    await tester.ensureVisible(find.text('Delete'));
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete contact?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mona Ahmed'), findsNothing);
+  });
+
+  testWidgets('Document Manager persists documents and manages pages', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+    );
+
+    final doc = await services.documentRepository.createDocument(
+      name: 'Electricity Bill',
+      initialPages: [
+        DocumentPage(
+          id: 'p1',
+          imageBase64: '',
+          addedAt: DateTime(2026, 12, 1),
+        ),
+        DocumentPage(
+          id: 'p2',
+          imageBase64: '',
+          addedAt: DateTime(2026, 12, 1),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        services: services,
+        child: MaterialApp(
+          home: DocumentDetailScreen(documentId: doc.id),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Electricity Bill · 2 pages'), findsOneWidget);
+    expect(find.text('Page 1'), findsOneWidget);
+    expect(find.text('Page 2'), findsOneWidget);
+
+    await tester.tap(find.text('Rotate').first);
+    await tester.pumpAndSettle();
+    final updated = await services.documentRepository.getDocumentById(doc.id);
+    expect(updated!.pages.first.rotationQuarterTurns, 1);
+
+    await tester.tap(find.text('Down').first);
+    await tester.pumpAndSettle();
+    final reordered = await services.documentRepository.getDocumentById(doc.id);
+    expect(reordered!.pages.first.id, 'p2');
+  });
+
+  testWidgets('SceneDescriptionScreen shows honest unconfigured state', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+      vision: _FakeVisionService(
+        result: const SceneDescriptionResult(
+          description: '',
+          detectedItems: [],
+          isConfigured: false,
+          errorMessage: 'No AI vision service is configured.',
+        ),
+      ),
+    );
+
+    final Uint8List validPng = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    );
+    await tester.pumpWidget(
+      AppScope(
+        services: services,
+        child: MaterialApp(
+          home: SceneDescriptionScreen(imageBytes: validPng),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No AI vision service is configured.'), findsOneWidget);
+  });
+
+  testWidgets('TextResultScreen displays recognized OCR lines', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+      ocr: _FakeOcrService(
+        result: const OcrResult(
+          lines: ['Opening hours', 'Monday to Friday'],
+          isSupported: true,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        services: services,
+        child: MaterialApp(
+          home: TextResultScreen(
+            imageBytes: Uint8List.fromList([1, 2, 3]),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Text recognized'), findsOneWidget);
+    expect(find.text('Opening hours'), findsOneWidget);
+    expect(find.text('Monday to Friday'), findsOneWidget);
   });
 }
