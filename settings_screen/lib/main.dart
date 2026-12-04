@@ -140,6 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -155,6 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: const Text('Back'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: navy,
+                      backgroundColor: Colors.white,
                       shape: const StadiumBorder(),
                       side: BorderSide(color: blue, width: 1.5),
                     ),
