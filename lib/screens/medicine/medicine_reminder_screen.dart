@@ -113,64 +113,101 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
         }
       },
       child: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
-            child: ListenableBuilder(
-              listenable: medicineRepo,
-              builder: (context, _) {
-                if (!medicineRepo.isReady) {
-                  final String? error = medicineRepo.lastError;
-                  return Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PillBackButton(),
-                        const SizedBox(height: 24),
-                        if (error == null)
-                          const Center(child: CircularProgressIndicator())
-                        else
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
+              child: ListenableBuilder(
+                listenable: medicineRepo,
+                builder: (context, _) {
+                  if (!medicineRepo.isReady) {
+                    final String? error = medicineRepo.lastError;
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PillBackButton(),
+                          const SizedBox(height: 24),
+                          if (error == null)
+                            const Center(child: CircularProgressIndicator())
+                          else
+                            Text(
+                              'Medicine data could not be loaded. Please sign in again or try later.',
+                              style: TextStyle(color: scheme.error),
+                            ),
+                        ],
+                      ),
+                    );
+                  }
+                  final Medicine? medicine = _resolveMedicine(context);
+                  if (medicine == null) {
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PillBackButton(),
+                          const SizedBox(height: 24),
                           Text(
-                            'Medicine data could not be loaded. Please sign in again or try later.',
-                            style: TextStyle(color: scheme.error),
+                            'No active medicine reminder.',
+                            style: TextStyle(fontSize: 18, color: navy),
                           ),
-                      ],
-                    ),
-                  );
-                }
-                final Medicine? medicine = _resolveMedicine(context);
-                if (medicine == null) {
-                  return Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PillBackButton(),
-                        const SizedBox(height: 24),
-                        Text(
-                          'No active medicine reminder.',
-                          style: TextStyle(fontSize: 18, color: navy),
-                        ),
-                      ],
-                    ),
-                  );
-                }
+                        ],
+                      ),
+                    );
+                  }
 
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: PillBackButton(
-                          onPressed: () async {
-                            await AppScope.of(context).tts.stop();
-                            if (context.mounted) Navigator.maybePop(context);
-                          },
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: PillBackButton(
+                            onPressed: () async {
+                              await AppScope.of(context).tts.stop();
+                              if (context.mounted) Navigator.maybePop(context);
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: Container(
+                            width: 112,
+                            height: 112,
+                            decoration: BoxDecoration(
+                              color: AppColors.yellow,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFD68F00),
+                                width: 3,
+                              ),
+                            ),
+                            child: Center(
+                              child: Container(
+                                width: 64,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: AppColors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: AppColors.navy,
+                                    width: 2.5,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Container(
+                                    width: 2.5,
+                                    height: 28,
+                                    color: AppColors.navy,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -395,11 +432,11 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ),

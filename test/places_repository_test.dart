@@ -17,7 +17,13 @@ void main() {
     double dLon,
     Map<String, String> tags,
   ) =>
-      {'type': 'node', 'id': id, 'lat': lat + dLat, 'lon': lon + dLon, 'tags': tags};
+      {
+        'type': 'node',
+        'id': id,
+        'lat': lat + dLat,
+        'lon': lon + dLon,
+        'tags': tags
+      };
 
   String body(List<Map<String, dynamic>> elements) =>
       jsonEncode({'version': 0.6, 'elements': elements});
@@ -39,10 +45,12 @@ void main() {
       final repo = repoWith((_) async => http.Response(
             body([
               node(1, 0.004, 0, {'amenity': 'bank', 'name': 'Main Bank'}),
-              node(2, 0.001, 0, {'amenity': 'pharmacy', 'name': 'Pharmacy Plus'}),
+              node(2, 0.001, 0,
+                  {'amenity': 'pharmacy', 'name': 'Pharmacy Plus'}),
               node(3, 0.002, 0, {'amenity': 'cafe', 'name': 'Green Park Cafe'}),
               node(4, 0.003, 0, {'amenity': 'library', 'name': 'City Library'}),
-              node(5, 0.0015, 0, {'railway': 'station', 'name': 'Central Station'}),
+              node(5, 0.0015, 0,
+                  {'railway': 'station', 'name': 'Central Station'}),
             ]),
             200,
           ));
@@ -78,7 +86,11 @@ void main() {
               },
               node(8, 0.001, 0, {'amenity': 'cafe'}), // unnamed
               node(9, 0.001, 0, {'shop': 'bakery', 'name': 'Not a category'}),
-              {'type': 'node', 'id': 10, 'tags': {'amenity': 'bank', 'name': 'No coords'}},
+              {
+                'type': 'node',
+                'id': 10,
+                'tags': {'amenity': 'bank', 'name': 'No coords'}
+              },
               {'type': 'node', 'id': 11, 'lat': lat, 'lon': lon},
             ]),
             200,
@@ -137,8 +149,8 @@ void main() {
         'addr:street': 'Tahrir St',
         'addr:housenumber': '12',
       });
-      final repo = repoWith(
-          (_) async => http.Response(body([element, element]), 200));
+      final repo =
+          repoWith((_) async => http.Response(body([element, element]), 200));
 
       final places = await repo.nearbyPlaces(latitude: lat, longitude: lon);
 
@@ -178,8 +190,7 @@ void main() {
         return http.Response(body([]), 200);
       });
 
-      await repo.nearbyPlaces(
-          latitude: lat, longitude: lon, radiusMeters: 750);
+      await repo.nearbyPlaces(latitude: lat, longitude: lon, radiusMeters: 750);
 
       expect(captured!.method, 'POST');
       expect(captured!.url.host, 'overpass.example.test');
@@ -248,8 +259,7 @@ void main() {
       expect(await failureOf((_) async => http.Response('[]', 200)),
           PlacesFailure.invalidResponse);
       expect(
-          await failureOf(
-              (_) async => http.Response('{"elements": "x"}', 200)),
+          await failureOf((_) async => http.Response('{"elements": "x"}', 200)),
           PlacesFailure.invalidResponse);
     });
   });

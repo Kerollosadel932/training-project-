@@ -102,7 +102,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     final String message = error is StateError
         ? error.message.toString()
         : 'Emergency data could not be saved. Please try again.';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmSos() async {
@@ -111,7 +112,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       _sosStatusMessage = null;
     });
     final AppServices services = AppScope.of(context);
-    final SosDispatchResult result = await services.emergencyService.sendSosAlert(
+    final SosDispatchResult result =
+        await services.emergencyService.sendSosAlert(
       contacts: _contacts,
       info: _info,
     );
@@ -821,8 +823,9 @@ class _EmergencyInfoDialogState extends State<_EmergencyInfoDialog> {
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? null : Validators.phone(v),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? null
+                    : Validators.phone(v),
               ),
               const SizedBox(height: 10),
               TextFormField(

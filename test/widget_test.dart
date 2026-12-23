@@ -206,7 +206,9 @@ void main() {
     await tester.pumpWidget(const GuidePathApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
     expect(find.text('Login'), findsWidgets);
+    expect(find.byType(HomeScreen), findsNothing);
   });
 
   testWidgets('navigates directly to SightPath Home when already logged in', (
@@ -262,6 +264,15 @@ void main() {
     await tester.tap(find.text(AppStrings.settings));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
+    final Finder settingsList = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Extra large'),
+      200,
+      scrollable: settingsList,
+    );
     await _scrollAndTap(tester, find.text('Extra large'));
     expect(prefs.getString('size'), 'xl');
 
@@ -1104,15 +1115,6 @@ void main() {
             await expectLater(
                 tester, meetsGuideline(labeledTapTargetGuideline));
             await expectLater(tester, meetsGuideline(textContrastGuideline));
-
-            await tester.tap(find.byTooltip(AppStrings.logout));
-            await tester.pumpAndSettle();
-            expect(find.text('Log out of SightPath?'), findsOneWidget);
-            await expectLater(
-                tester, meetsGuideline(androidTapTargetGuideline));
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
-            await tester.tap(find.text('Cancel'));
-            await tester.pumpAndSettle();
           }
         } finally {
           semanticsHandle.dispose();

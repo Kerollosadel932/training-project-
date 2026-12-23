@@ -176,8 +176,8 @@ void main() {
 
     await pumpScreen(tester, location: location, places: places);
 
-    expect(find.textContaining('Location permission was denied'),
-        findsOneWidget);
+    expect(
+        find.textContaining('Location permission was denied'), findsOneWidget);
     expect(find.text('Pharmacy Plus'), findsNothing);
     expect(places.calls, 0);
     expect(tts.spoken.single, contains('permission was denied'));
@@ -204,8 +204,8 @@ void main() {
     await tester.tap(find.text('Open settings'));
     await tester.pump();
 
-    expect(location.settingsOpenedFor,
-        [LocationFailure.permissionDeniedForever]);
+    expect(
+        location.settingsOpenedFor, [LocationFailure.permissionDeniedForever]);
   });
 
   testWidgets('explains when location services are off', (tester) async {
@@ -283,8 +283,7 @@ void main() {
     expect(find.textContaining('could not understand'), findsOneWidget);
   });
 
-  testWidgets('shows an empty state when no places are found',
-      (tester) async {
+  testWidgets('shows an empty state when no places are found', (tester) async {
     await pumpScreen(
       tester,
       location: FakeLocationService([_here]),

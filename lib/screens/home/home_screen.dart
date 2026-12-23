@@ -36,9 +36,30 @@ class _HomeScreenState extends State<HomeScreen> {
     super.didChangeDependencies();
     if (!_loadedContext) {
       _loadedContext = true;
+      final AppServices services = AppScope.of(context);
       _documentsAuthSubscription =
-          AppScope.of(context).auth.authStateChanges.listen(_onAuthChanged);
+          services.auth.authStateChanges.listen(_onAuthChanged);
       unawaited(_refreshContext());
+      if (!services.launchAnnouncementSpoken) {
+        services.launchAnnouncementSpoken = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_speakLaunchAnnouncement());
+        });
+      }
+    }
+  }
+
+  Future<void> _speakLaunchAnnouncement() async {
+    final TtsService tts = AppScope.of(context).tts;
+    setState(() => _speakingWelcome = true);
+    try {
+      await tts.speak(
+        '${AppStrings.welcomeSpokenMessage} ${AppStrings.homeSafetyNotice}',
+      );
+    } catch (_) {
+      // Keep Home usable even if TTS is unavailable.
+    } finally {
+      if (mounted) setState(() => _speakingWelcome = false);
     }
   }
 
@@ -73,19 +94,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _refreshContext() async {
     final AppServices services = AppScope.of(context);
-    late final List<Object?> results;
+    AuthUser? user;
+    List<ScannedDocument> docs = const [];
     try {
-      results = await Future.wait<Object?>([
-        services.auth.getCurrentUser(),
-        services.documentRepository.getDocuments(),
-      ]);
+      user = await services.auth.getCurrentUser();
     } catch (_) {
-      if (mounted) setState(() => _documentCount = null);
-      return;
+      user = null;
+    }
+    if (user != null) {
+      try {
+        docs = await services.documentRepository.getDocuments();
+      } catch (_) {
+        docs = const [];
+      }
     }
     if (!mounted) return;
-    final AuthUser? user = results[0] as AuthUser?;
-    final List<ScannedDocument> docs = results[1] as List<ScannedDocument>;
     final String rawName = user?.name.trim() ?? '';
     final String? parsedFirst =
         rawName.isEmpty ? null : rawName.split(RegExp(r'\s+')).first;
@@ -95,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
               parsedFirst.toLowerCase() != 'user')
           ? parsedFirst
           : null;
-      _documentCount = docs.length;
+      _documentCount = user != null ? docs.length : null;
     });
   }
 
@@ -170,6 +193,10 @@ class _HomeScreenState extends State<HomeScreen> {
     await services.auth.logout();
     await services.clearUser();
     if (!mounted) return;
+    setState(() {
+      _firstName = null;
+      _documentCount = null;
+    });
     Navigator.pushNamedAndRemoveUntil(
       context,
       AppRoutes.auth,
@@ -204,7 +231,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!services.audioLibraryRepository.isReady) {
       return AppStrings.audioLibraryFallbackSubtitle;
     }
-    final AudioBook? recent = services.audioLibraryRepository.getRecentlyPlayed();
+    final AudioBook? recent =
+        services.audioLibraryRepository.getRecentlyPlayed();
     if (recent == null) {
       return AppStrings.audioLibraryFallbackSubtitle;
     }
@@ -229,8 +257,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final Color readTextFill = highContrast
         ? (isDark ? const Color(0xFF005A63) : const Color(0xFF005058))
         : AppColors.teal;
-    final Color interactiveBorder =
-        highContrast ? scheme.outline : (isDark ? AppColors.darkOutline : scheme.outline);
+    final Color interactiveBorder = highContrast
+        ? scheme.outline
+        : (isDark ? AppColors.darkOutline : scheme.outline);
     final double cardBorderWidth = highContrast ? 2.0 : 1.5;
     final Color focusRingColor = highContrast ? navy : scheme.primary;
     final Color emergencyColor = isDark ? AppColors.darkRed : AppColors.red;
@@ -249,8 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final double wideThreshold =
                 textScale > 1.3 ? 960 : (textScale > 1.1 ? 720 : 600);
             final bool isWide = constraints.maxWidth >= wideThreshold;
-            final double maxWidth =
-                isWide ? 760 : AppDimens.maxContentWidth;
+            final double maxWidth = isWide ? 760 : AppDimens.maxContentWidth;
 
             return Center(
               child: ConstrainedBox(
@@ -756,7 +784,7 @@ class _HomeHeader extends StatelessWidget {
         IconButton(
           tooltip: AppStrings.logout,
           onPressed: onLogoutTap,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          constraints: const BoxConstraints.tightFor(width: 56, height: 56),
           style: ButtonStyle(
             backgroundColor: WidgetStatePropertyAll<Color>(utilityBg),
             foregroundColor: WidgetStatePropertyAll<Color>(titleColor),
@@ -775,7 +803,7 @@ class _HomeHeader extends StatelessWidget {
               );
             }),
           ),
-          icon: const Icon(Icons.logout_rounded, size: 22),
+          icon: const Icon(Icons.logout_rounded, size: 24),
         ),
       ],
     );
@@ -1298,7 +1326,7 @@ class _UtilityActionButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll<Color>(backgroundColor),
         foregroundColor: WidgetStatePropertyAll<Color>(foregroundColor),
         minimumSize: WidgetStatePropertyAll<Size>(
-          expandWidth ? const Size.fromHeight(52) : const Size(48, 48),
+          expandWidth ? const Size.fromHeight(56) : const Size(56, 56),
         ),
         padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
           EdgeInsets.symmetric(horizontal: 14, vertical: 12),

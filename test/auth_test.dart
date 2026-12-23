@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:guidepath/data/repositories/auth_repository.dart';
 import 'package:guidepath/data/repositories/firebase_auth_repository.dart';
 import 'package:guidepath/screens/auth/auth_screen.dart';
 import 'package:guidepath/screens/auth/forgot_password_screen.dart';
+import 'package:guidepath/screens/home/home_screen.dart';
 import 'package:guidepath/services/tts_service.dart';
 import 'package:guidepath/widgets/app_text_field.dart';
 import 'package:settings_screen/main.dart' show AppSettings;
@@ -186,7 +189,9 @@ void main() {
   });
 
   group('Protected route guard', () {
-    testWidgets('redirects unauthenticated navigation to AuthScreen', (
+    testWidgets(
+        'redirects unauthenticated launch and protected routes to AuthScreen',
+        (
       WidgetTester tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -208,12 +213,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AuthScreen), findsOneWidget);
+      expect(find.text('Back to Home'), findsNothing);
 
       final NavigatorState nav = tester.state(find.byType(Navigator));
-      nav.pushNamed(AppRoutes.home);
+      for (final String route in [
+        AppRoutes.home,
+        AppRoutes.sceneCapture,
+        AppRoutes.textCapture,
+        AppRoutes.settings,
+        AppRoutes.help,
+        AppRoutes.documents,
+      ]) {
+        nav.pushNamed(route);
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(AuthScreen),
+          findsOneWidget,
+          reason: '$route must redirect unauthenticated users to AuthScreen',
+        );
+      }
+    });
+
+    testWidgets(
+        'immediately returns to AuthScreen when authStateChanges emits sign-out',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      final StreamController<AuthUser?> authStream =
+          StreamController<AuthUser?>.broadcast();
+      addTearDown(authStream.close);
+      final _FakeAuthService fakeAuth = _FakeAuthService();
+      fakeAuth.currentUser = const AuthUser(
+        id: 'uid-signed-in',
+        name: 'Signed In',
+        email: 'signedin@example.com',
+      );
+      final AuthService streamingAuth = _StreamingAuthAdapter(
+        delegate: fakeAuth,
+        stream: authStream.stream,
+      );
+      final services = AppServices(
+        tts: TtsService(settings: settings),
+        auth: streamingAuth,
+        documentRepository: FakeDocumentRepository(),
+        emergencyRepository: FakeEmergencyRepository(),
+        settings: settings,
+      );
+
+      await tester.pumpWidget(
+        GuidePathApp(settings: settings, services: services),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+
+      authStream.add(fakeAuth.currentUser);
+      await tester.pump();
+      fakeAuth.currentUser = null;
+      authStream.add(null);
       await tester.pumpAndSettle();
 
       expect(find.byType(AuthScreen), findsOneWidget);
+      expect(find.byType(HomeScreen), findsNothing);
     });
   });
 
@@ -282,4 +344,45 @@ void main() {
       );
     });
   });
+}
+
+class _StreamingAuthAdapter implements AuthService {
+  const _StreamingAuthAdapter({
+    required this.delegate,
+    required this.stream,
+  });
+
+  final AuthService delegate;
+  final Stream<AuthUser?> stream;
+
+  @override
+  Stream<AuthUser?> get authStateChanges => stream;
+
+  @override
+  Future<AuthUser?> getCurrentUser() => delegate.getCurrentUser();
+
+  @override
+  Future<bool> isLoggedIn() => delegate.isLoggedIn();
+
+  @override
+  Future<AuthResult> login({
+    required String email,
+    required String password,
+  }) =>
+      delegate.login(email: email, password: password);
+
+  @override
+  Future<AuthResult> register({
+    required String name,
+    required String email,
+    required String password,
+  }) =>
+      delegate.register(name: name, email: email, password: password);
+
+  @override
+  Future<AuthResult> sendResetLink({required String email}) =>
+      delegate.sendResetLink(email: email);
+
+  @override
+  Future<void> logout() => delegate.logout();
 }

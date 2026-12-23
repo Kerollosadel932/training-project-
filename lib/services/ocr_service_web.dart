@@ -42,7 +42,7 @@ class _WebOcrService implements OcrService {
         lines: [],
         isSupported: false,
         errorMessage:
-            'Web OCR (Tesseract.js) has not loaded yet. Check your connection and retry. Native mobile OCR supports Latin text; Arabic-script OCR is unavailable in this build.',
+            'Web OCR (Tesseract.js) has not loaded yet. Check your connection and retry. SightPath OCR supports English printed text only.',
         isRetryable: true,
       );
     }
@@ -50,8 +50,7 @@ class _WebOcrService implements OcrService {
     try {
       final String dataUrl =
           'data:$mimeType;base64,${base64Encode(imageBytes)}';
-      final String tessLang =
-          languageCode.toLowerCase().startsWith('ar') ? 'ara+eng' : 'eng';
+      const String tessLang = 'eng';
       final JSObject result =
           await _tesseractRecognize(dataUrl.toJS, tessLang.toJS).toDart;
       final JSObject? data = result['data'] as JSObject?;

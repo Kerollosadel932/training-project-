@@ -93,8 +93,7 @@ class Medicine {
   static String formatHourMinute(int hour, int minute) {
     final int normalizedHour = hour % 24;
     final String period = normalizedHour >= 12 ? 'PM' : 'AM';
-    final int displayHour =
-        normalizedHour % 12 == 0 ? 12 : normalizedHour % 12;
+    final int displayHour = normalizedHour % 12 == 0 ? 12 : normalizedHour % 12;
     final String paddedMinute = minute.toString().padLeft(2, '0');
     return '$displayHour:$paddedMinute $period';
   }

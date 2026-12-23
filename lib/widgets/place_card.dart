@@ -24,29 +24,30 @@ class PlaceCard extends StatelessWidget {
       hint: 'Double tap for walking directions',
       onTap: onTap,
       child: Card(
-      elevation: 1,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppDimens.radius),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: scheme.secondary,
-          child: Icon(place.icon, color: scheme.onSecondary),
+        elevation: 1,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimens.radius),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
-        title: Text(
-          place.name,
-          style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
+        child: ListTile(
+          onTap: onTap,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          leading: CircleAvatar(
+            backgroundColor: scheme.secondary,
+            child: Icon(place.icon, color: scheme.onSecondary),
+          ),
+          title: Text(
+            place.name,
+            style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
+          ),
+          subtitle: Text(
+            '${place.category.label} • ${place.distanceLabel}',
+            style: theme.textTheme.bodySmall,
+          ),
+          trailing: Icon(Icons.directions_walk, color: scheme.primary),
         ),
-        subtitle: Text(
-          '${place.category.label} • ${place.distanceLabel}',
-          style: theme.textTheme.bodySmall,
-        ),
-        trailing: Icon(Icons.directions_walk, color: scheme.primary),
-      ),
       ),
     );
   }

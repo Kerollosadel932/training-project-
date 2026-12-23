@@ -22,6 +22,9 @@ class _RecordingFlutterTts extends FlutterTts {
   int stopCalls = 0;
 
   @override
+  Future<dynamic> isLanguageAvailable(String language) async => true;
+
+  @override
   Future<dynamic> stop() async {
     stopCalls++;
   }
@@ -198,7 +201,15 @@ void main() {
         ('large', 'Large'),
         ('xl', 'Extra large'),
       ]) {
-        await tester.ensureVisible(find.text(label));
+        final Finder scrollable = find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.text(label),
+          200,
+          scrollable: scrollable,
+        );
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
         expect(settings.size, key);
@@ -463,6 +474,33 @@ void main() {
       settings.dispose();
     });
 
+    test('resetToDefaults restores all preferences including autoRead',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'rate': 4,
+        'lang': 'ar',
+        'size': 'xl',
+        'contrast': true,
+        'darkMode': true,
+        'vibe': false,
+        'autoRead': false,
+      });
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final AppSettings settings =
+          AppSettings(prefs, hapticFeedback: () async {});
+
+      settings.resetToDefaults();
+      expect(settings.rate, AppSettings.defaultRate);
+      expect(settings.lang, AppSettings.defaultLang);
+      expect(settings.size, AppSettings.defaultSize);
+      expect(settings.contrast, AppSettings.defaultContrast);
+      expect(settings.darkMode, AppSettings.defaultDarkMode);
+      expect(settings.vibe, AppSettings.defaultVibe);
+      expect(settings.autoRead, isTrue);
+      expect(prefs.getBool('autoRead'), isTrue);
+      settings.dispose();
+    });
+
     test('setters ignore unsupported language and size values', () async {
       SharedPreferences.setMockInitialValues({});
       final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -475,6 +513,53 @@ void main() {
       expect(settings.lang, 'en');
       expect(settings.size, 'large');
       expect(prefs.getString('lang'), isNull);
+      settings.dispose();
+    });
+
+    testWidgets('Reset to Defaults confirms before restoring defaults',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({
+        'rate': 4,
+        'autoRead': false,
+        'contrast': true,
+      });
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final AppSettings settings =
+          AppSettings(prefs, hapticFeedback: () async {});
+      await _pumpSettings(
+        tester,
+        settings: settings,
+        tts: _RecordingFlutterTts(),
+      );
+
+      final Finder scrollable = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Reset to Defaults'),
+        250,
+        scrollable: scrollable,
+      );
+      await tester.tap(find.text('Reset to Defaults'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reset settings to defaults?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(settings.rate, 4);
+      expect(settings.autoRead, isFalse);
+
+      await tester.tap(find.text('Reset to Defaults'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+
+      expect(settings.rate, AppSettings.defaultRate);
+      expect(settings.autoRead, isTrue);
+      expect(settings.contrast, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
       settings.dispose();
     });
   });

@@ -137,7 +137,8 @@ void main() {
       minute: 0,
       addedAt: DateTime(2026, 1, 1),
     );
-    final FakeMedicineRepository repo = FakeMedicineRepository(medicines: [med]);
+    final FakeMedicineRepository repo =
+        FakeMedicineRepository(medicines: [med]);
 
     await tester.pumpWidget(
       AppScope(

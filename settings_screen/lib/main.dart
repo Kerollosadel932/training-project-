@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,15 +16,24 @@ class AppSettings extends ChangeNotifier {
   }) : _hapticFeedback = hapticFeedback ?? HapticFeedback.lightImpact {
     // Stored values are validated so a corrupted or outdated preference can
     // never leave the app with an unsupported language, text size or rate.
-    rate = _read<int>('rate', 2).clamp(0, 4);
-    final String storedLang = _read<String>('lang', 'en');
+    rate = _read<int>('rate', defaultRate).clamp(0, 4);
+    final String storedLang = _read<String>('lang', defaultLang);
     lang = storedLang == 'ar' ? 'ar' : 'en';
-    final String storedSize = _read<String>('size', 'large');
-    size = textScales.containsKey(storedSize) ? storedSize : 'large';
-    contrast = _read<bool>('contrast', false);
-    darkMode = _read<bool>('darkMode', false);
-    vibe = _read<bool>('vibe', true);
+    final String storedSize = _read<String>('size', defaultSize);
+    size = textScales.containsKey(storedSize) ? storedSize : defaultSize;
+    contrast = _read<bool>('contrast', defaultContrast);
+    darkMode = _read<bool>('darkMode', defaultDarkMode);
+    vibe = _read<bool>('vibe', defaultVibe);
+    autoRead = _read<bool>('autoRead', defaultAutoRead);
   }
+
+  static const int defaultRate = 2;
+  static const String defaultLang = 'en';
+  static const String defaultSize = 'large';
+  static const bool defaultContrast = false;
+  static const bool defaultDarkMode = false;
+  static const bool defaultVibe = true;
+  static const bool defaultAutoRead = true;
 
   T _read<T extends Object>(String key, T fallback) {
     try {
@@ -38,12 +47,13 @@ class AppSettings extends ChangeNotifier {
   final SharedPreferences _prefs;
   final SettingsHapticFeedback _hapticFeedback;
 
-  int rate = 2; // 0..4
-  String lang = 'en'; // en | ar
-  String size = 'large'; // standard | large | xl
-  bool contrast = false;
-  bool darkMode = false;
-  bool vibe = true;
+  int rate = defaultRate; // 0..4
+  String lang = defaultLang; // en | ar (speech output only)
+  String size = defaultSize; // standard | large | xl
+  bool contrast = defaultContrast;
+  bool darkMode = defaultDarkMode;
+  bool vibe = defaultVibe;
+  bool autoRead = defaultAutoRead;
 
   static const rateNames = ['Very slow', 'Slow', 'Normal', 'Fast', 'Very fast'];
   static const ttsRates = [0.25, 0.35, 0.5, 0.6, 0.75];
@@ -56,6 +66,7 @@ class AppSettings extends ChangeNotifier {
     _prefs.setBool('contrast', contrast);
     _prefs.setBool('darkMode', darkMode);
     _prefs.setBool('vibe', vibe);
+    _prefs.setBool('autoRead', autoRead);
     if (vibe) unawaited(_hapticFeedback());
     notifyListeners();
   }
@@ -89,6 +100,22 @@ class AppSettings extends ChangeNotifier {
 
   void setVibe(bool v) {
     vibe = v;
+    _changed();
+  }
+
+  void setAutoRead(bool v) {
+    autoRead = v;
+    _changed();
+  }
+
+  void resetToDefaults() {
+    rate = defaultRate;
+    lang = defaultLang;
+    size = defaultSize;
+    contrast = defaultContrast;
+    darkMode = defaultDarkMode;
+    vibe = defaultVibe;
+    autoRead = defaultAutoRead;
     _changed();
   }
 }
@@ -195,15 +222,97 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ? (s.contrast ? const Color(0xFFE0E0E0) : const Color(0xFFB4BED6))
       : (s.contrast ? const Color(0xFF222222) : const Color(0xFF6B7390));
 
+  String? _voiceNotice;
+
+  Future<bool> _isLanguageAvailable(String locale) async {
+    try {
+      final dynamic result = await _tts
+          .isLanguageAvailable(locale)
+          .timeout(const Duration(milliseconds: 300));
+      if (result is bool) return result;
+      if (result is num) return result != 0;
+    } catch (_) {
+      // Assume available when platform channel does not implement checks.
+    }
+    return true;
+  }
+
   Future<void> _testVoice() async {
-    final isAr = s.lang == 'ar';
+    final bool wantsAr = s.lang == 'ar';
+    String targetLang = wantsAr ? 'ar-EG' : 'en-US';
+    String phrase = wantsAr ? 'هذا اختبار للصوت' : 'This is a voice test';
+    String? notice;
+
+    if (wantsAr && !await _isLanguageAvailable(targetLang)) {
+      if (await _isLanguageAvailable('ar')) {
+        targetLang = 'ar';
+      } else {
+        targetLang = 'en-US';
+        phrase =
+            'Arabic voice is not installed on this device. Using English voice.';
+        notice = phrase;
+      }
+    }
+
+    if (mounted && _voiceNotice != notice) {
+      setState(() => _voiceNotice = notice);
+    }
+
     try {
       await _tts.stop();
-      await _tts.setLanguage(isAr ? 'ar-EG' : 'en-US');
+      await _tts.setLanguage(targetLang);
       await _tts.setSpeechRate(AppSettings.ttsRates[s.rate]);
-      await _tts.speak(isAr ? 'هذا اختبار للصوت' : 'This is a voice test');
+      await _tts.speak(phrase);
     } catch (_) {
-      // Keep Settings usable when TTS channel is unavailable.
+      if (mounted) {
+        setState(() {
+          _voiceNotice = 'Speech output is unavailable on this device.';
+        });
+      }
+    }
+  }
+
+  Future<void> _confirmResetDefaults() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset settings to defaults?'),
+        content: const Text(
+          'This restores speech rate, language, text size, contrast, dark mode, auto-read results, and vibration feedback to their default values.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            style: TextButton.styleFrom(minimumSize: const Size(72, 56)),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: blue,
+              foregroundColor: selectedFg,
+              minimumSize: const Size(96, 56),
+            ),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    s.resetToDefaults();
+    setState(() => _voiceNotice = null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Settings reset to defaults.')),
+      );
+    try {
+      await _tts.stop();
+      await _tts.setLanguage('en-US');
+      await _tts.setSpeechRate(AppSettings.ttsRates[s.rate]);
+      await _tts.speak('Settings reset to defaults.');
+    } catch (_) {
+      // Keep reset action successful even if TTS is unavailable.
     }
   }
 
@@ -218,18 +327,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: OutlinedButton.icon(
                       onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back, size: 18),
+                      icon: const Icon(Icons.arrow_back, size: 20),
                       label: const Text('Back'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: navy,
                         backgroundColor: cardBg,
-                        minimumSize: const Size(48, 48),
+                        minimumSize: const Size(56, 56),
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
                         shape: const StadiumBorder(),
                         side: BorderSide(color: blue, width: 1.5),
                       ),
@@ -247,6 +357,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _section('Speech'),
                   _card(child: _rateCard()),
                   _testButton(),
+                  if (_voiceNotice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _voiceNotice!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  _switchCard('Auto-read results', s.autoRead, s.setAutoRead),
                   _card(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,14 +380,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Row(children: [
                           Flexible(child: _bold('Speech language')),
                           const SizedBox(width: 8),
-                          Text('(optional)',
+                          Text('(speech only)',
                               style: TextStyle(fontSize: 12, color: muted)),
                         ]),
+                        const SizedBox(height: 6),
+                        Text(
+                          'OCR text recognition supports English only.',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
                         const SizedBox(height: 10),
                         _segmented(
                           const {'en': 'English', 'ar': 'العربية'},
                           s.lang,
-                          s.setLang,
+                          (value) {
+                            if (_voiceNotice != null) {
+                              setState(() => _voiceNotice = null);
+                            }
+                            s.setLang(value);
+                          },
                         ),
                       ],
                     ),
@@ -289,6 +425,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _switchCard('Dark mode', s.darkMode, s.setDarkMode),
                   _section('Feedback'),
                   _switchCard('Vibration feedback', s.vibe, s.setVibe),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _confirmResetDefaults,
+                    icon: const Icon(Icons.restore),
+                    label: const Text(
+                      'Reset to Defaults',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: navy,
+                      backgroundColor: cardBg,
+                      minimumSize: const Size.fromHeight(56),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      side: BorderSide(color: blue, width: 1.5),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -399,8 +553,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: onTap,
             borderRadius: BorderRadius.circular(8),
             child: Container(
-              width: 48,
-              height: 48,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 border: Border.all(color: blue, width: 1.5),
                 borderRadius: BorderRadius.circular(8),
@@ -423,7 +577,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           style: OutlinedButton.styleFrom(
             foregroundColor: navy,
             backgroundColor: cardBg,
-            minimumSize: const Size.fromHeight(52),
+            minimumSize: const Size.fromHeight(56),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             side: BorderSide(color: blue, width: 1.5),
@@ -449,7 +603,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: InkWell(
               onTap: () => onChanged(e.key),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -491,33 +645,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => onChanged(!value),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(child: ExcludeSemantics(child: _bold(label))),
-              Row(children: [
-                ExcludeSemantics(
-                  child:
-                      Text(value ? 'On' : 'Off', style: TextStyle(color: navy)),
-                ),
-                const SizedBox(width: 8),
-                ExcludeFocus(
-                  child: ExcludeSemantics(
-                    child: Switch(
-                      value: value,
-                      onChanged: onChanged,
-                      activeThumbColor: cardBg,
-                      activeTrackColor: blue,
-                      inactiveThumbColor: blue,
-                      inactiveTrackColor: cardBg,
-                      trackOutlineColor: WidgetStatePropertyAll(blue),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(child: ExcludeSemantics(child: _bold(label))),
+                Row(children: [
+                  ExcludeSemantics(
+                    child: Text(value ? 'On' : 'Off',
+                        style: TextStyle(color: navy)),
+                  ),
+                  const SizedBox(width: 8),
+                  ExcludeFocus(
+                    child: ExcludeSemantics(
+                      child: Switch(
+                        value: value,
+                        onChanged: onChanged,
+                        activeThumbColor: cardBg,
+                        activeTrackColor: blue,
+                        inactiveThumbColor: blue,
+                        inactiveTrackColor: cardBg,
+                        trackOutlineColor: WidgetStatePropertyAll(blue),
+                      ),
                     ),
                   ),
-                ),
-              ]),
-            ],
+                ]),
+              ],
+            ),
           ),
         ),
       ),

@@ -35,8 +35,7 @@ class AppServices {
         places = places ?? OverpassPlacesRepository(),
         location = location ?? const GeolocatorLocationService(),
         ocr = ocr ?? createOcrService(),
-        medicineRepository =
-            medicineRepository ?? FirebaseMedicineRepository(),
+        medicineRepository = medicineRepository ?? FirebaseMedicineRepository(),
         audioLibraryRepository =
             audioLibraryRepository ?? FirebaseAudioLibraryRepository();
 
@@ -52,6 +51,10 @@ class AppServices {
   final PlacesRepository places;
   final LocationService location;
   AppSettings? settings;
+
+  /// Tracks whether the launch welcome and safety notice have been spoken in
+  /// the current app session so they play once per launch.
+  bool launchAnnouncementSpoken = false;
 
   /// Binds all user-scoped repositories to the authenticated user [uid].
   Future<void> bindUser(String? uid) async {

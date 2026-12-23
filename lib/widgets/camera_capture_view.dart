@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../core/app_services.dart';
 import '../core/constants/app_dimens.dart';
 import '../core/constants/app_strings.dart';
+import '../core/routes/app_routes.dart';
 import '../core/theme/app_colors.dart';
 import '../services/camera_service.dart';
 import 'camera_viewport.dart';
@@ -44,13 +46,70 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
   Future<void> _lifecycleWork = Future<void>.value();
   bool _cameraPaused = false;
   bool _resumeCamera = false;
+  CameraStatus? _lastAnnouncedStatus;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _cameraService = (widget.cameraServiceFactory?.call() ?? CameraService())
-      ..initialize();
+    _cameraService = widget.cameraServiceFactory?.call() ?? CameraService();
+    _cameraService.addListener(_onCameraStatusChanged);
+    _cameraService.initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_cameraService.status == CameraStatus.initializing) {
+        _speakStatus(
+          'SightPath needs camera permission to capture scenes and printed English text.',
+        );
+      }
+    });
+  }
+
+  void _onCameraStatusChanged() {
+    if (!mounted) return;
+    final CameraStatus status = _cameraService.status;
+    if (status == _lastAnnouncedStatus) return;
+    _lastAnnouncedStatus = status;
+    switch (status) {
+      case CameraStatus.ready:
+        _speakStatus(AppStrings.cameraReady);
+      case CameraStatus.permissionDenied:
+        _speakStatus(
+          'Camera permission denied. SightPath needs camera access to capture photos. Open Settings to allow camera permission.',
+        );
+      case CameraStatus.unavailable:
+      case CameraStatus.error:
+        _speakStatus('Camera unavailable.');
+      case CameraStatus.initializing:
+      case CameraStatus.paused:
+        break;
+    }
+  }
+
+  void _speakStatus(String message) {
+    final AppServices? services = AppScope.maybeOf(context);
+    if (services == null) return;
+    unawaited(
+      services.tts.speak(message).catchError((_) {}),
+    );
+  }
+
+  Future<void> _handleOpenSettings() async {
+    final bool opened = await _cameraService.openDeviceSettings();
+    if (!mounted || opened) return;
+    _showOperationError(_cameraService.lastOperationError);
+  }
+
+  void _goHome() {
+    final AppServices? services = AppScope.maybeOf(context);
+    if (services != null) {
+      unawaited(services.tts.stop().catchError((_) {}));
+    }
+    Navigator.popUntil(
+      context,
+      (Route<dynamic> route) =>
+          route.settings.name == AppRoutes.home || route.isFirst,
+    );
   }
 
   @override
@@ -80,6 +139,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cameraService.removeListener(_onCameraStatusChanged);
     _cameraService.dispose();
     super.dispose();
   }
@@ -104,6 +164,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
       );
       return;
     }
+    _speakStatus('Photo captured.');
     widget.onImageCaptured(bytes);
   }
 
@@ -119,6 +180,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
       );
       return;
     }
+    _speakStatus('Photo captured.');
     widget.onImageCaptured(bytes);
   }
 
@@ -185,7 +247,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
                             ),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: scheme.surface,
-                              minimumSize: const Size(48, 48),
+                              minimumSize: const Size(56, 56),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 10,
@@ -197,20 +259,37 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          color: navy,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          widget.title,
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: navy,
+                          ),
                         ),
                       ),
+                      if (_cameraService.status == CameraStatus.initializing ||
+                          _cameraService.status ==
+                              CameraStatus.permissionDenied) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Camera access is required to capture scenes and printed English text.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       CameraViewport(
                         cameraService: _cameraService,
                         instructionLabel: widget.viewportInstruction,
                         showDashedFrame: widget.showDashedFrame,
                         onPickImage: _handlePickImage,
+                        onOpenSettings: _handleOpenSettings,
+                        onGoHome: _goHome,
                       ),
                       const SizedBox(height: 16),
                       _buildStatusRow(navy, scheme, isDark),
@@ -254,7 +333,7 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.yellow,
                           foregroundColor: AppColors.navy,
-                          minimumSize: const Size.fromHeight(60),
+                          minimumSize: const Size.fromHeight(72),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -292,24 +371,27 @@ class _CameraCaptureViewState extends State<CameraCaptureView>
         color = scheme.error;
     }
 
-    return Row(
-      mainAxisAlignment: widget.showDashedFrame
-          ? MainAxisAlignment.center
-          : MainAxisAlignment.start,
-      children: [
-        Icon(icon, color: color, size: 24),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            _cameraService.statusMessage ?? AppStrings.cameraReady,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: status == CameraStatus.ready ? green : navy,
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: widget.showDashedFrame
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 24),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              _cameraService.statusMessage ?? AppStrings.cameraReady,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: status == CameraStatus.ready ? green : navy,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

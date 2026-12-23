@@ -20,7 +20,8 @@ Future<void> main() async {
     tts: TtsService(settings: settings),
     auth: FirebaseAuthRepository(),
     vision: ConfigurableVisionService(
-      tokenProvider: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+      tokenProvider: () async =>
+          FirebaseAuth.instance.currentUser?.getIdToken(),
     ),
     settings: settings,
   );

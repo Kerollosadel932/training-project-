@@ -74,8 +74,7 @@ class AppRoutes {
         emergency: (_) => const EmergencyScreen(),
         documents: (_) => const DocumentManagerScreen(),
         documentDetail: (context) => DocumentDetailScreen(
-              documentId:
-                  ModalRoute.of(context)?.settings.arguments as String?,
+              documentId: ModalRoute.of(context)?.settings.arguments as String?,
             ),
         settings: appSettings != null
             ? (_) => SettingsScreen(
@@ -87,16 +86,13 @@ class AppRoutes {
         help: (_) => const HelpScreen(),
         medicineOrganizer: (_) => const MedicineOrganizerScreen(),
         addMedicine: (context) => AddEditMedicineScreen(
-              medicineId:
-                  ModalRoute.of(context)?.settings.arguments as String?,
+              medicineId: ModalRoute.of(context)?.settings.arguments as String?,
             ),
         medicineDetails: (context) => MedicineDetailsScreen(
-              medicineId:
-                  ModalRoute.of(context)?.settings.arguments as String?,
+              medicineId: ModalRoute.of(context)?.settings.arguments as String?,
             ),
         medicineReminder: (context) => MedicineReminderScreen(
-              medicineId:
-                  ModalRoute.of(context)?.settings.arguments as String?,
+              medicineId: ModalRoute.of(context)?.settings.arguments as String?,
             ),
         audioLibrary: (_) => const AudioLibraryScreen(),
         audioBrowse: (context) => AudioBrowseScreen(

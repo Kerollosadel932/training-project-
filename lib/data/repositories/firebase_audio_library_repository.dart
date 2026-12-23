@@ -328,8 +328,7 @@ class FirebaseAudioLibraryRepository extends AudioLibraryRepository {
             if (_syncState.records.containsKey(bookId)) continue;
 
             final AudioBook base = _catalog.firstWhere((b) => b.id == bookId);
-            final bool wasActive =
-                legacy.activeBookId == bookId ||
+            final bool wasActive = legacy.activeBookId == bookId ||
                 entry.value['isRecentlyPlayed'] == true;
             final AudioBook merged = base.applyUserState(entry.value).copyWith(
                   lastPlayedAt: wasActive
@@ -515,7 +514,9 @@ class FirebaseAudioLibraryRepository extends AudioLibraryRepository {
             } else if (op.data != null) {
               await _cloud.setDoc(uid, op.id, op.data!, merge: true);
             }
-            if (_disposed || generation != _generation || _currentUid() != uid) {
+            if (_disposed ||
+                generation != _generation ||
+                _currentUid() != uid) {
               allSucceeded = false;
               return;
             }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -58,10 +59,12 @@ class _TextResultScreenState extends State<TextResultScreen> {
 
     setState(() => _loading = true);
     final AppServices services = AppScope.of(context);
-    final String lang = services.settings?.lang ?? 'en';
+    final bool autoRead = services.settings?.autoRead ?? true;
+    // OCR is strictly English-only regardless of the TTS speech language setting.
+    const String ocrLanguage = 'en';
     OcrResult res;
     try {
-      res = await services.ocr.recognizeText(bytes, languageCode: lang);
+      res = await services.ocr.recognizeText(bytes, languageCode: ocrLanguage);
     } catch (_) {
       res = const OcrResult(
         lines: [],
@@ -76,11 +79,17 @@ class _TextResultScreenState extends State<TextResultScreen> {
       _ocrResult = res;
     });
     if (res.hasText) {
-      try {
-        await services.tts.speakLines(res.lines);
-      } catch (_) {
-        // Keep the recognized text visible even if the speech plugin fails.
+      if (autoRead) {
+        try {
+          await services.tts.speakLines(res.lines);
+        } catch (_) {
+          // Keep the recognized text visible even if the speech plugin fails.
+        }
       }
+    } else if (res.errorMessage != null) {
+      unawaited(services.tts.speak('Analysis failed.').catchError((_) {}));
+    } else {
+      unawaited(services.tts.speak('No text found.').catchError((_) {}));
     }
   }
 
@@ -117,12 +126,15 @@ class _TextResultScreenState extends State<TextResultScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    AppStrings.readText,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: navy,
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      AppStrings.readText,
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: navy,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -180,7 +192,9 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   label: Text(
                                     isPlaying
                                         ? AppStrings.pause
-                                        : AppStrings.resume,
+                                        : (isPaused
+                                            ? AppStrings.resume
+                                            : AppStrings.play),
                                     style: TextStyle(
                                       color: onPrimary,
                                       fontWeight: FontWeight.w700,
@@ -190,7 +204,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primary,
                                     foregroundColor: onPrimary,
-                                    minimumSize: const Size.fromHeight(52),
+                                    minimumSize: const Size.fromHeight(72),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -212,7 +226,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     backgroundColor: scheme.surface,
-                                    minimumSize: const Size.fromHeight(52),
+                                    minimumSize: const Size.fromHeight(72),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -239,7 +253,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                             ),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: scheme.surface,
-                              minimumSize: const Size.fromHeight(50),
+                              minimumSize: const Size.fromHeight(56),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -261,7 +275,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   },
                                   style: OutlinedButton.styleFrom(
                                     backgroundColor: scheme.surface,
-                                    minimumSize: const Size.fromHeight(52),
+                                    minimumSize: const Size.fromHeight(56),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                     ),
@@ -295,7 +309,10 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                     if (!context.mounted) return;
                                     Navigator.popUntil(
                                       context,
-                                      ModalRoute.withName(AppRoutes.home),
+                                      (Route<dynamic> route) =>
+                                          route.settings.name ==
+                                              AppRoutes.home ||
+                                          route.isFirst,
                                     );
                                   },
                                   icon: Icon(Icons.home, color: primary),
@@ -309,7 +326,7 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     backgroundColor: scheme.surface,
-                                    minimumSize: const Size.fromHeight(52),
+                                    minimumSize: const Size.fromHeight(56),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
@@ -349,11 +366,11 @@ class _TextResultScreenState extends State<TextResultScreen> {
 
     final String statusText;
     if (_loading) {
-      statusText = 'Recognizing text...';
+      statusText = 'Analyzing...';
     } else if (_ocrResult?.errorMessage != null) {
-      statusText = 'OCR error';
+      statusText = 'Analysis failed';
     } else if (!(_ocrResult?.hasText ?? false)) {
-      statusText = 'No text detected';
+      statusText = 'No text found';
     } else {
       statusText = 'Text recognized';
     }
@@ -365,42 +382,45 @@ class _TextResultScreenState extends State<TextResultScreen> {
       TtsPlaybackState.idle => 'Ready',
     };
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border, width: 1.5),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            hasError ? Icons.warning_amber_rounded : Icons.check_circle,
-            color: textCol,
-            size: 22,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              statusText,
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border, width: 1.5),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              hasError ? Icons.warning_amber_rounded : Icons.check_circle,
+              color: textCol,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                statusText,
+                style: TextStyle(
+                  color: textCol,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            Icon(Icons.volume_up, color: textCol, size: 20),
+            const SizedBox(width: 4),
+            Text(
+              speechLabel,
               style: TextStyle(
                 color: textCol,
                 fontWeight: FontWeight.w700,
                 fontSize: 15,
               ),
             ),
-          ),
-          Icon(Icons.volume_up, color: textCol, size: 20),
-          const SizedBox(width: 4),
-          Text(
-            speechLabel,
-            style: TextStyle(
-              color: textCol,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -448,10 +468,13 @@ class _TextResultScreenState extends State<TextResultScreen> {
                         ),
                         if (_ocrResult?.isRetryable ?? false) ...[
                           const SizedBox(height: 12),
-                          TextButton.icon(
+                          OutlinedButton.icon(
                             onPressed: _loading ? null : _runOcr,
                             icon: const Icon(Icons.refresh),
-                            label: const Text('Retry recognition'),
+                            label: const Text('Try Again'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(56, 56),
+                            ),
                           ),
                         ],
                       ],
@@ -491,11 +514,11 @@ class _TextResultScreenState extends State<TextResultScreen> {
                             child: Text(
                               lines[index],
                               style: TextStyle(
-                                fontSize: 19,
+                                fontSize: 22,
                                 fontWeight:
                                     active ? FontWeight.w800 : FontWeight.w500,
                                 color: navy,
-                                height: 1.35,
+                                height: 1.4,
                               ),
                             ),
                           );

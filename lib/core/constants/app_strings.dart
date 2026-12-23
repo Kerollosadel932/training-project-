@@ -53,7 +53,8 @@ class AppStrings {
   static const String readTextSubtitle = 'Hear printed text read aloud';
   static const String hearWelcomeAgain = 'Hear welcome again';
   static const String emergencyAssistance = 'Emergency Assistance';
-  static const String emergencySubtitle = 'Quick SOS alert & emergency contacts';
+  static const String emergencySubtitle =
+      'Quick SOS alert & emergency contacts';
   static const String documentManager = 'Document Manager';
   static const String documentManagerSubtitle = 'Scan & organize printed pages';
   static const String medicineOrganizer = 'Medicine Organizer';
@@ -65,9 +66,10 @@ class AppStrings {
   static const String audioLibraryFallbackSubtitle =
       'Browse & listen to audiobooks';
   static const String homeSafetyNotice =
-      'SightPath can make mistakes. Do not rely on it for safety, navigation or crossing roads.';
+      'Descriptions and recognized results may be incomplete or incorrect. Do not use this application for safety decisions or navigation.';
   static const String welcomeSpokenMessage =
-      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Document Manager, Medicine Organizer, Audio Library, Nearby Places, Emergency Assistance, Settings, or Help.';
+      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Settings, or Help. Other tools are also available below.';
+  static const String signIn = 'Sign In';
 
   // S2/S3/S4
   static const String flashOff = 'Flash Off';
@@ -89,6 +91,7 @@ class AppStrings {
       'Tap Capture Text to hear the page read aloud.';
   static const String captureText = 'Capture Text';
   static const String recognitionWarning = 'Recognition can contain errors.';
+  static const String play = 'Play';
   static const String pause = 'Pause';
   static const String resume = 'Resume';
   static const String replayFromStart = 'Replay from start';

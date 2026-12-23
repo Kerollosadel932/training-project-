@@ -90,7 +90,8 @@ class GeolocatorLocationService implements LocationService {
   Future<bool> openSettingsFor(LocationFailure failure) async {
     try {
       return switch (failure) {
-        LocationFailure.servicesDisabled => await Geolocator.openLocationSettings(),
+        LocationFailure.servicesDisabled =>
+          await Geolocator.openLocationSettings(),
         LocationFailure.permissionDeniedForever ||
         LocationFailure.permissionDenied =>
           await Geolocator.openAppSettings(),

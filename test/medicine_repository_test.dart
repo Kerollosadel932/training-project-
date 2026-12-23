@@ -285,6 +285,7 @@ void main() {
 
     nowValue = DateTime(2026, 12, 22, 8, 0);
     expect(repository.getById(created.id)?.status, DoseStatus.upcoming);
-    expect(repository.getById(created.id)?.lastTakenLabel, 'Dec 19, 2026, 12:00 PM');
+    expect(repository.getById(created.id)?.lastTakenLabel,
+        'Dec 19, 2026, 12:00 PM');
   });
 }

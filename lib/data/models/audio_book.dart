@@ -166,7 +166,8 @@ class AudioBook {
               .clamp(0, 100000),
       progress: nextProgress,
       isRecentlyPlayed: json['isRecentlyPlayed'] as bool? ?? isRecentlyPlayed,
-      lastPlayedAt: _parseOptionalDateTime(json['lastPlayedAt']) ?? lastPlayedAt,
+      lastPlayedAt:
+          _parseOptionalDateTime(json['lastPlayedAt']) ?? lastPlayedAt,
       updatedAt: _parseOptionalDateTime(json['updatedAt']) ?? updatedAt,
     );
     final int maxLine = updated.activeChapter.lines.isEmpty

@@ -11,12 +11,16 @@ class CameraViewport extends StatelessWidget {
     required this.instructionLabel,
     this.showDashedFrame = false,
     this.onPickImage,
+    this.onOpenSettings,
+    this.onGoHome,
   });
 
   final CameraService cameraService;
   final String instructionLabel;
   final bool showDashedFrame;
   final VoidCallback? onPickImage;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onGoHome;
 
   @override
   Widget build(BuildContext context) {
@@ -119,43 +123,85 @@ class CameraViewport extends StatelessWidget {
                     size: 40,
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    cameraService.statusMessage ?? 'Camera unavailable',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      cameraService.statusMessage ?? 'Camera unavailable',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
                   ),
+                  if (cameraService.status ==
+                      CameraStatus.permissionDenied) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'SightPath needs camera permission to capture scenes and printed English text.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     alignment: WrapAlignment.center,
                     children: [
+                      if (cameraService.status ==
+                              CameraStatus.permissionDenied &&
+                          onOpenSettings != null)
+                        ElevatedButton.icon(
+                          onPressed: onOpenSettings,
+                          icon: const Icon(Icons.settings, size: 18),
+                          label: const Text('Open Settings'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.yellow,
+                            foregroundColor: AppColors.navy,
+                            minimumSize: const Size(56, 56),
+                          ),
+                        ),
                       OutlinedButton.icon(
                         onPressed: cameraService.initialize,
                         icon: const Icon(
                           Icons.refresh,
-                          size: 16,
+                          size: 18,
                           color: AppColors.white,
                         ),
                         label: const Text(
-                          'Retry camera',
+                          'Try Again',
                           style: TextStyle(color: AppColors.white),
                         ),
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                          side: const BorderSide(color: Colors.white54),
+                          minimumSize: const Size(56, 56),
+                          side: const BorderSide(color: Colors.white70),
                         ),
                       ),
                       if (onPickImage != null)
                         ElevatedButton.icon(
                           onPressed: onPickImage,
-                          icon:
-                              const Icon(Icons.photo_library_outlined, size: 16),
+                          icon: const Icon(Icons.photo_library_outlined,
+                              size: 18),
                           label: const Text('Choose image'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.yellow,
                             foregroundColor: AppColors.navy,
-                            minimumSize: const Size(48, 48),
+                            minimumSize: const Size(56, 56),
+                          ),
+                        ),
+                      if (onGoHome != null)
+                        OutlinedButton.icon(
+                          onPressed: onGoHome,
+                          icon: const Icon(
+                            Icons.home,
+                            size: 18,
+                            color: AppColors.white,
+                          ),
+                          label: const Text(
+                            'Home',
+                            style: TextStyle(color: AppColors.white),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(56, 56),
+                            side: const BorderSide(color: Colors.white70),
                           ),
                         ),
                     ],

@@ -48,6 +48,9 @@ class _RecordingFlutterTts extends FlutterTts {
   final List<String> utterances = [];
 
   @override
+  Future<dynamic> isLanguageAvailable(String language) async => true;
+
+  @override
   Future<dynamic> stop() async {}
 
   @override
@@ -102,7 +105,7 @@ Future<(AppSettings, _ControlledTtsService)> _pumpHelp(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('all six Help topics and their guidance are displayed',
+  testWidgets('all seven Help topics and their guidance are displayed',
       (WidgetTester tester) async {
     await _pumpHelp(tester);
     const List<(String, String)> topics = [
@@ -114,12 +117,16 @@ void main() {
       ('Read text', '1. Open Read Text.'),
       ('Tips for good photos', '1. Use bright, even lighting when possible.'),
       (
-        'Screen reader tips',
+        'Screen reader and settings tips',
         '1. All primary actions have clear accessibility labels for TalkBack and VoiceOver.'
       ),
       (
+        'Common errors',
+        '1. Camera permission denied: tap Open Settings to enable camera access, or choose an image from your device.'
+      ),
+      (
         'Limits and safety',
-        '1. SightPath and OCR recognition can make mistakes or miss details.'
+        '1. Descriptions and recognized results may be incomplete or incorrect. Do not use this application for safety decisions or navigation.'
       ),
     ];
 
@@ -134,7 +141,7 @@ void main() {
     }
   });
 
-  testWidgets('full guide sends all six topics and their lines in order',
+  testWidgets('full guide sends all seven topics and their lines in order',
       (WidgetTester tester) async {
     final (_, _ControlledTtsService tts) = await _pumpHelp(tester);
     await tester.tap(find.text('Listen to full guide'));
@@ -145,25 +152,32 @@ void main() {
       'Getting started',
       '1. Choose Describe Scene or Read Text from the SightPath home screen.',
       '2. Allow camera permission when prompted so the app can capture photos.',
-      '3. Use Settings anytime to adjust speech rate, language, text size, or high contrast.',
+      '3. Use Settings anytime to adjust speech rate, language, text size, Auto-read results, high contrast, or vibration.',
       'Describe a scene',
       '1. Open Describe Scene.',
       '2. Point the phone forward.',
       '3. Tap Capture and listen.',
+      '4. Use Replay, Stop, Describe Again, or Home on the results screen.',
       'Read text',
       '1. Open Read Text.',
-      '2. Hold steady above the printed page.',
-      '3. Tap Capture Text, then use Pause, Stop, or Replay from start.',
+      '2. Hold steady above the printed English page.',
+      '3. Tap Capture Text (English OCR only).',
+      '4. Use Play, Pause, Resume, Stop, Replay from start, or Read Another.',
       'Tips for good photos',
       '1. Use bright, even lighting when possible.',
       '2. Keep the camera lens clean and hold steady for one second before tapping Capture.',
       '3. Turn on Flash in dim rooms if your device supports it.',
-      'Screen reader tips',
+      'Screen reader and settings tips',
       '1. All primary actions have clear accessibility labels for TalkBack and VoiceOver.',
-      '2. Enable High contrast or Extra large text in Settings if needed.',
+      '2. Open Settings to adjust 5 speech-rate levels, test voice, Auto-read results, text size, high contrast, dark mode, or vibration.',
+      '3. Use Reset to Defaults in Settings if you want to restore all default options.',
+      'Common errors',
+      '1. Camera permission denied: tap Open Settings to enable camera access, or choose an image from your device.',
+      '2. No text found: hold the camera steadier above clear printed English text in brighter light and try again.',
+      '3. Analysis failed: check your internet connection and tap Try Again or return Home.',
       'Limits and safety',
-      '1. SightPath and OCR recognition can make mistakes or miss details.',
-      '2. Do not rely on the app for safety, navigation, or crossing roads.',
+      '1. Descriptions and recognized results may be incomplete or incorrect. Do not use this application for safety decisions or navigation.',
+      '2. SightPath does not replace a white cane or guide dog.',
     ]);
     expect(find.text('Stop full guide'), findsOneWidget);
 
@@ -176,6 +190,8 @@ void main() {
   testWidgets('section playback toggles to stop and can be stopped',
       (WidgetTester tester) async {
     final (_, _ControlledTtsService tts) = await _pumpHelp(tester);
+    await tester.ensureVisible(find.text('Play this section'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Play this section'));
     await tester.pump();
     expect(tts.requests.single, [
@@ -183,6 +199,7 @@ void main() {
       '1. Open Describe Scene.',
       '2. Point the phone forward.',
       '3. Tap Capture and listen.',
+      '4. Use Replay, Stop, Describe Again, or Home on the results screen.',
     ]);
     expect(find.text('Stop'), findsOneWidget);
 
@@ -195,6 +212,8 @@ void main() {
   testWidgets('switching sections does not let old completion reset new state',
       (WidgetTester tester) async {
     final (_, _ControlledTtsService tts) = await _pumpHelp(tester);
+    await tester.ensureVisible(find.text('Play this section'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Play this section'));
     await tester.pump();
 
@@ -216,6 +235,8 @@ void main() {
       (WidgetTester tester) async {
     final (_, _ControlledTtsService tts) = await _pumpHelp(tester);
     tts.failNextRequest = true;
+    await tester.ensureVisible(find.text('Play this section'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Play this section'));
     await tester.pump();
     await tester.pump();
@@ -253,6 +274,8 @@ void main() {
     addTearDown(settings.dispose);
     addTearDown(tts.dispose);
 
+    await tester.ensureVisible(find.text('Play this section'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Play this section'));
     await tester.pumpAndSettle();
     expect(plugin.languages, ['ar-EG']);
@@ -262,6 +285,7 @@ void main() {
       '1. Open Describe Scene.',
       '2. Point the phone forward.',
       '3. Tap Capture and listen.',
+      '4. Use Replay, Stop, Describe Again, or Home on the results screen.',
     ]);
   });
 }

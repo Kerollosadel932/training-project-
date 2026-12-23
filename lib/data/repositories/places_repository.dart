@@ -75,15 +75,13 @@ class OverpassPlacesRepository implements PlacesRepository {
   }) async {
     final http.Response response;
     try {
-      response = await _client
-          .post(
-            Uri.parse(_endpoint),
-            headers: const {
-              'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: {'data': buildQuery(latitude, longitude, radiusMeters)},
-          )
-          .timeout(_timeout);
+      response = await _client.post(
+        Uri.parse(_endpoint),
+        headers: const {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: {'data': buildQuery(latitude, longitude, radiusMeters)},
+      ).timeout(_timeout);
     } on TimeoutException {
       throw const PlacesException(PlacesFailure.timeout);
     } catch (_) {

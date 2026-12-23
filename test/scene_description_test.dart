@@ -127,14 +127,59 @@ void main() {
 
     expect(requestCount, 1);
     expect(find.textContaining('HTTP 503'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Try Again'), findsOneWidget);
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
 
     expect(requestCount, 2);
     expect(find.text('A red door is ahead.'), findsOneWidget);
     expect(tts.spokenText, 'A red door is ahead.');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    tts.dispose();
+    settings.dispose();
+  });
+
+  testWidgets('does not auto-read when Auto-read results is disabled',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'autoRead': false});
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final AppSettings settings = AppSettings(prefs);
+    final _RecordingTtsService tts = _RecordingTtsService(settings: settings);
+    final ConfigurableVisionService vision = ConfigurableVisionService(
+      apiUrl: 'https://vision.example.test/describe',
+      client: MockClient((http.Request request) async {
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': jsonEncode({
+                    'description': 'A bright hallway with a chair.',
+                    'items': ['chair'],
+                  }),
+                },
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        services: AppServices(tts: tts, vision: vision, settings: settings),
+        child: MaterialApp(
+          home: SceneDescriptionScreen(imageBytes: imageBytes),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('A bright hallway with a chair.'), findsOneWidget);
+    expect(tts.spokenText, isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
     tts.dispose();

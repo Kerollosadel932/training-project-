@@ -174,9 +174,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         else
                           const SizedBox(height: AppDimens.gap),
                         AppButton(
-                          label: _isLogin
-                              ? AppStrings.login
-                              : AppStrings.register,
+                          label:
+                              _isLogin ? AppStrings.login : AppStrings.register,
                           isLoading: _isLoading,
                           onPressed: _submit,
                         ),

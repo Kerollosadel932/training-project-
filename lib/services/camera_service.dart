@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 enum CameraStatus {
@@ -18,13 +19,17 @@ typedef CameraControllerFactory = CameraController Function(
   bool? enableAudio,
 });
 
+typedef OpenAppSettingsFn = Future<bool> Function();
+
 class CameraService extends ChangeNotifier {
   CameraService({
     ImagePicker? imagePicker,
     CameraEnumerator? cameraEnumerator,
     CameraControllerFactory? cameraControllerFactory,
+    OpenAppSettingsFn? openAppSettingsFn,
   })  : _imagePicker = imagePicker ?? ImagePicker(),
         _cameraEnumerator = cameraEnumerator ?? availableCameras,
+        _openAppSettings = openAppSettingsFn ?? Geolocator.openAppSettings,
         _cameraControllerFactory = cameraControllerFactory ??
             ((description, preset, {enableAudio = false}) => CameraController(
                   description,
@@ -35,6 +40,7 @@ class CameraService extends ChangeNotifier {
   final ImagePicker _imagePicker;
   final CameraEnumerator _cameraEnumerator;
   final CameraControllerFactory _cameraControllerFactory;
+  final OpenAppSettingsFn _openAppSettings;
 
   CameraController? _controller;
   CameraStatus _status = CameraStatus.initializing;
@@ -71,8 +77,8 @@ class CameraService extends ChangeNotifier {
       if (cameras.isEmpty) {
         _status = CameraStatus.unavailable;
         _statusMessage = kIsWeb
-            ? 'No camera detected in this browser. You can still choose an image file.'
-            : 'No camera found on this device.';
+            ? 'Camera unavailable. No camera detected in this browser. You can still choose an image file.'
+            : 'Camera unavailable. No camera found on this device.';
         _notifyIfActive();
         return;
       }
@@ -171,6 +177,17 @@ class CameraService extends ChangeNotifier {
     } finally {
       _isCapturing = false;
       _notifyIfActive();
+    }
+  }
+
+  Future<bool> openDeviceSettings() async {
+    try {
+      return await _openAppSettings();
+    } catch (_) {
+      _lastOperationError =
+          'Could not open device settings. Please open Settings manually to allow camera access.';
+      _notifyIfActive();
+      return false;
     }
   }
 

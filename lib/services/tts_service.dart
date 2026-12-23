@@ -46,13 +46,28 @@ class TtsService {
     }
   }
 
+  Future<bool> _isLanguageAvailable(String locale) async {
+    try {
+      final dynamic result = await _tts.isLanguageAvailable(locale);
+      if (result is bool) return result;
+      if (result is num) return result != 0;
+    } catch (_) {
+      // Assume available when platform channel does not implement checks.
+    }
+    return true;
+  }
+
   Future<void> _applySettings() async {
     final AppSettings? settings = _settings;
     final bool isAr = settings?.lang == 'ar';
     final int rateIndex = (settings?.rate ?? 2).clamp(0, 4);
     final double rate = AppSettings.ttsRates[rateIndex];
+    String locale = isAr ? 'ar-EG' : 'en-US';
+    if (isAr && !await _isLanguageAvailable(locale)) {
+      locale = await _isLanguageAvailable('ar') ? 'ar' : 'en-US';
+    }
     try {
-      await _tts.setLanguage(isAr ? 'ar-EG' : 'en-US');
+      await _tts.setLanguage(locale);
       await _tts.setSpeechRate(rate);
       await _tts.awaitSpeakCompletion(true);
     } catch (_) {

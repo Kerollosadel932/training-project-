@@ -41,8 +41,11 @@ class FirebaseEmergencyRepository implements EmergencyRepository {
   CollectionReference<Map<String, dynamic>> _contactsRef(String uid) =>
       _firestore.collection('users').doc(uid).collection('emergencyContacts');
 
-  DocumentReference<Map<String, dynamic>> _infoRef(String uid) =>
-      _firestore.collection('users').doc(uid).collection('meta').doc('emergencyInfo');
+  DocumentReference<Map<String, dynamic>> _infoRef(String uid) => _firestore
+      .collection('users')
+      .doc(uid)
+      .collection('meta')
+      .doc('emergencyInfo');
 
   String _requireUid() {
     final String? uid = _activeUid;
@@ -78,7 +81,8 @@ class FirebaseEmergencyRepository implements EmergencyRepository {
           await _infoRef(uid).get();
       if (generation != _generation || _activeUid != uid) return;
       _contacts = contacts
-          .map((doc) => EmergencyContact.fromJson({...doc.data(), 'id': doc.id}))
+          .map(
+              (doc) => EmergencyContact.fromJson({...doc.data(), 'id': doc.id}))
           .toList(growable: false);
       _info = EmergencyInfo.fromJson(info.data() ?? const {});
     } on FirebaseException catch (error) {

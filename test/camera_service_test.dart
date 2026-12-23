@@ -273,4 +273,39 @@ void main() {
     expect(received, hasLength(1));
     expect(received.single, selectedBytes);
   });
+
+  testWidgets('camera denial shows Open Settings action and invokes callback',
+      (WidgetTester tester) async {
+    bool openedSettings = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CameraCaptureView(
+          title: 'Capture test',
+          viewportInstruction: 'Test instruction',
+          captureInstruction: 'Select a photo',
+          captureButtonLabel: 'Capture',
+          captureIcon: Icons.camera_alt,
+          cameraServiceFactory: () => CameraService(
+            cameraEnumerator: () async => const [_camera],
+            openAppSettingsFn: () async {
+              openedSettings = true;
+              return true;
+            },
+            cameraControllerFactory: (_, __, {enableAudio = false}) =>
+                throw CameraException(
+                    'CameraAccessDenied', 'Permission denied'),
+          ),
+          onImageCaptured: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open Settings'), findsOneWidget);
+    await tester.ensureVisible(find.text('Open Settings'));
+    await tester.tap(find.text('Open Settings'));
+    await tester.pumpAndSettle();
+
+    expect(openedSettings, isTrue);
+  });
 }

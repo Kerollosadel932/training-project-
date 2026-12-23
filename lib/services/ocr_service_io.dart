@@ -65,7 +65,7 @@ class MobileOcrService implements OcrService {
         lines: [],
         isSupported: false,
         errorMessage:
-            'Arabic OCR is not supported by the current Android/iOS OCR engine. Change the language to English or use the web version, which uses Tesseract Arabic and English models.',
+            'Arabic OCR is not supported. SightPath OCR supports English printed text only.',
       );
     }
 

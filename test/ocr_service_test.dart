@@ -203,7 +203,8 @@ void main() {
       settings.dispose();
     });
 
-    testWidgets('shows recognized lines and reads them using selected language',
+    testWidgets(
+        'shows recognized lines using English-only OCR even if Arabic TTS is selected',
         (WidgetTester tester) async {
       final _FakeOcrService ocr =
           _FakeOcrService((_, __) async => const OcrResult(
@@ -215,7 +216,7 @@ void main() {
 
       expect(find.text('Recognized heading'), findsOneWidget);
       expect(find.text('Recognized body'), findsOneWidget);
-      expect(ocr.lastLanguage, 'ar');
+      expect(ocr.lastLanguage, 'en');
       expect(ocr.lastImageBytes, [1, 2, 3]);
       expect(tts.spokenLines, [
         ['Recognized heading', 'Recognized body'],
@@ -229,8 +230,10 @@ void main() {
 
       await pumpScreen(tester, ocr);
 
-      expect(find.text('No text detected'), findsOneWidget);
-      expect(tts.spokenLines, isEmpty);
+      expect(find.text('No text found'), findsOneWidget);
+      expect(tts.spokenLines, [
+        ['No text found.'],
+      ]);
     });
 
     testWidgets('shows service failures without remaining in a loading state',
@@ -243,11 +246,13 @@ void main() {
 
       await pumpScreen(tester, ocr);
 
-      expect(find.text('OCR error'), findsOneWidget);
+      expect(find.text('Analysis failed'), findsOneWidget);
       expect(find.text('Text recognition failed. Please try again.'),
           findsOneWidget);
       expect(attempts, 1);
-      expect(tts.spokenLines, isEmpty);
+      expect(tts.spokenLines, [
+        ['Analysis failed.'],
+      ]);
     });
 
     testWidgets('shows loading while recognition is pending',
@@ -257,12 +262,12 @@ void main() {
 
       await pumpScreen(tester, ocr, settle: false);
       await tester.pump();
-      expect(find.text('Recognizing text...'), findsOneWidget);
+      expect(find.text('Analyzing...'), findsOneWidget);
       expect(find.text('Running text recognition...'), findsOneWidget);
 
       result.complete(const OcrResult(lines: [], isSupported: true));
       await tester.pumpAndSettle();
-      expect(find.text('No text detected'), findsOneWidget);
+      expect(find.text('No text found'), findsOneWidget);
     });
 
     testWidgets('retries recognition on the same image after an error',
@@ -275,19 +280,49 @@ void main() {
       });
 
       await pumpScreen(tester, ocr);
-      expect(find.text('OCR error'), findsOneWidget);
-      expect(find.text('Retry recognition'), findsOneWidget);
+      expect(find.text('Analysis failed'), findsOneWidget);
+      expect(find.text('Try Again'), findsOneWidget);
       expect(attempts, 1);
 
-      await tester.tap(find.text('Retry recognition'));
+      await tester.tap(find.text('Try Again'));
       await tester.pumpAndSettle();
 
       expect(attempts, 2);
       expect(ocr.lastImageBytes, [1, 2, 3]);
       expect(find.text('Recovered text'), findsOneWidget);
       expect(tts.spokenLines, [
+        ['Analysis failed.'],
         ['Recovered text'],
       ]);
+    });
+
+    testWidgets('displays recognized text even when Auto-read is disabled',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({'autoRead': false});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      settings = AppSettings(prefs);
+      tts = _RecordingTtsService(settings: settings);
+      final _FakeOcrService ocr = _FakeOcrService(
+        (_, __) async => const OcrResult(
+          lines: ['Exit door ahead'],
+          isSupported: true,
+        ),
+      );
+      final AppServices services =
+          AppServices(tts: tts, ocr: ocr, settings: settings);
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: MaterialApp(
+            home: TextResultScreen(imageBytes: Uint8List.fromList([1, 2, 3])),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Exit door ahead'), findsOneWidget);
+      expect(tts.spokenLines, isEmpty);
     });
   });
 }

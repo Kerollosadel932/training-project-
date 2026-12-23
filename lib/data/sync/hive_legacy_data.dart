@@ -1,9 +1,8 @@
 import 'package:hive_flutter/hive_flutter.dart';
 
 /// Encodes a UID into a filesystem-safe, collision-free Hive box suffix.
-String encodeHiveUidSuffix(String uid) => uid.codeUnits
-    .map((int c) => c.toRadixString(16).padLeft(4, '0'))
-    .join();
+String encodeHiveUidSuffix(String uid) =>
+    uid.codeUnits.map((int c) => c.toRadixString(16).padLeft(4, '0')).join();
 
 /// Read-only snapshot of legacy per-user Medicine Hive data.
 class LegacyMedicineSnapshot {
@@ -84,10 +83,9 @@ class HiveLegacyData implements LegacyDataReader {
           .whereType<Map>()
           .map((Map value) => Map<String, dynamic>.from(value))
           .where((Map<String, dynamic> map) {
-            final Object? id = map['id'];
-            return id is String && id.isNotEmpty;
-          })
-          .toList(growable: false);
+        final Object? id = map['id'];
+        return id is String && id.isNotEmpty;
+      }).toList(growable: false);
       return LegacyMedicineSnapshot(items: decoded);
     } finally {
       if (!wasOpen && box != null && box.isOpen) {

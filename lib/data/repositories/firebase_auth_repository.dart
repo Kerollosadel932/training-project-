@@ -138,8 +138,7 @@ class FirebaseAuthRepository implements AuthService {
         await _auth.signOut();
         return AuthResult(
           success: false,
-          message:
-              'Account was created, but saving your profile failed '
+          message: 'Account was created, but saving your profile failed '
               '(${e.code}): ${e.message ?? 'Unknown Firestore error.'}',
         );
       } catch (e) {

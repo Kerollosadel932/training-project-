@@ -511,7 +511,9 @@ class FirebaseMedicineRepository extends MedicineRepository {
             } else if (op.data != null) {
               await _cloud.setDoc(uid, op.id, op.data!, merge: true);
             }
-            if (_disposed || generation != _generation || _currentUid() != uid) {
+            if (_disposed ||
+                generation != _generation ||
+                _currentUid() != uid) {
               allSucceeded = false;
               return;
             }

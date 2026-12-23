@@ -59,10 +59,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       if (mounted && uid != null) await _load();
       if (mounted && uid == null) setState(() => _loading = false);
     } catch (_) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = 'Document could not be loaded. Please try again.';
-      });
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _error = 'Document could not be loaded. Please try again.';
+        });
     }
   }
 
@@ -197,9 +198,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       if (file == null || !mounted) return;
       final Uint8List bytes = await file.readAsBytes();
       if (!mounted) return;
-      final DocumentPage page = await AppScope.of(context)
-          .documentRepository
-          .addPage(doc.id, bytes);
+      final DocumentPage page =
+          await AppScope.of(context).documentRepository.addPage(doc.id, bytes);
       if (!mounted) return;
       setState(() {
         _document = doc.copyWith(pages: [...doc.pages, page]);
@@ -228,8 +228,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (doc == null) return;
     final List<DocumentPage> next = List<DocumentPage>.from(doc.pages);
     final DocumentPage current = next[index];
-    next[index] =
-        current.copyWith(rotationQuarterTurns: current.rotationQuarterTurns + 1);
+    next[index] = current.copyWith(
+        rotationQuarterTurns: current.rotationQuarterTurns + 1);
     await _save(doc.copyWith(pages: next));
   }
 
@@ -400,7 +400,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     )
                                   else
                                     ...List.generate(doc.pages.length, (index) {
-                                      final DocumentPage page = doc.pages[index];
+                                      final DocumentPage page =
+                                          doc.pages[index];
                                       return Container(
                                         margin:
                                             const EdgeInsets.only(bottom: 10),
@@ -430,8 +431,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                         BorderRadius.circular(
                                                             6),
                                                     border: Border.all(
-                                                      color: scheme
-                                                          .outlineVariant,
+                                                      color:
+                                                          scheme.outlineVariant,
                                                     ),
                                                   ),
                                                   child: !page.hasImage
@@ -449,7 +450,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                                   page.imageUrl!,
                                                                   fit: BoxFit
                                                                       .cover,
-                                                                  loadingBuilder: (
+                                                                  loadingBuilder:
+                                                                      (
                                                                     _,
                                                                     child,
                                                                     progress,
@@ -471,12 +473,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                                       ),
                                                                     );
                                                                   },
-                                                                  errorBuilder: (
+                                                                  errorBuilder:
+                                                                      (
                                                                     _,
                                                                     __,
                                                                     ___,
                                                                   ) =>
-                                                                      Icon(
+                                                                          Icon(
                                                                     Icons
                                                                         .description_outlined,
                                                                     color:
@@ -487,12 +490,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                                   page.bytes,
                                                                   fit: BoxFit
                                                                       .cover,
-                                                                  errorBuilder: (
+                                                                  errorBuilder:
+                                                                      (
                                                                     _,
                                                                     __,
                                                                     ___,
                                                                   ) =>
-                                                                      Icon(
+                                                                          Icon(
                                                                     Icons
                                                                         .description_outlined,
                                                                     color:
@@ -652,8 +656,7 @@ class _RenameDocumentDialogState extends State<_RenameDocumentDialog> {
           controller: _ctrl,
           decoration: const InputDecoration(
             labelText: 'Document name',
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
           validator: (v) => Validators.nonEmpty(v, 'document name'),
         ),

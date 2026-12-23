@@ -37,7 +37,9 @@ void main() {
           'Yesterday, 11:59 PM');
       expect(Medicine.lastTakenText(DateTime(2026, 12, 1, 12, 0), now),
           'Dec 1, 2026, 12:00 PM');
-      expect(Medicine.lastTakenText(DateTime(2025, 12, 31, 0, 0), DateTime(2026, 1, 1, 0, 1)),
+      expect(
+          Medicine.lastTakenText(
+              DateTime(2025, 12, 31, 0, 0), DateTime(2026, 1, 1, 0, 1)),
           'Yesterday, 12:00 AM');
     });
   });
@@ -46,7 +48,8 @@ void main() {
     final DateTime now = DateTime(2026, 12, 21, 9, 0);
 
     test('keeps a status set today', () {
-      final Medicine m = base(status: DoseStatus.taken, statusDate: '2026-12-21');
+      final Medicine m =
+          base(status: DoseStatus.taken, statusDate: '2026-12-21');
       expect(m.rolledOver(now).status, DoseStatus.taken);
     });
 
@@ -56,7 +59,8 @@ void main() {
         DoseStatus.skipped,
         DoseStatus.snoozed,
       ]) {
-        final Medicine r = base(status: s, statusDate: '2026-12-20').rolledOver(now);
+        final Medicine r =
+            base(status: s, statusDate: '2026-12-20').rolledOver(now);
         expect(r.status, DoseStatus.upcoming, reason: '$s');
         expect(r.snoozedHour, isNull);
         expect(r.formattedEffectiveTime, '8:00 AM');
