@@ -2,7 +2,7 @@
   "name": "guidepath-vision-proxy",
   "version": "1.0.0",
   "private": true,
-  "description": "Thin server-side proxy that keeps the vision provider API key out of the GuidePath Flutter app.",
+  "description": "Thin server-side proxy that keeps the Gemini API key out of the SightPath Flutter app.",
   "type": "module",
   "main": "server.mjs",
   "scripts": {

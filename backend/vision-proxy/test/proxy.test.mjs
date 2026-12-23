@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { createHandler, validateBody, loadConfig } from '../server.mjs';
+import {
+  buildGeminiRequest,
+  createHandler,
+  extractGeminiText,
+  loadConfig,
+  validateBody,
+} from '../server.mjs';
 import { verifyFirebaseIdToken } from '../firebase_token.mjs';
 
 const PROJECT = 'demo-project';
@@ -28,14 +34,16 @@ function makeToken(overrides = {}, header = { alg: 'RS256', kid: 'kid1' }, key =
 }
 
 const PNG_URL = 'data:image/png;base64,iVBORw0KGgo=';
-const goodBody = () => ({
+const JPEG_URL = 'data:image/jpeg;base64,/9j/4AAQ=';
+const WEBP_URL = 'data:image/webp;base64,UklGRh4A=';
+const goodBody = (imageUrl = PNG_URL) => ({
   model: 'client-chosen-model',
   messages: [
     {
       role: 'user',
       content: [
         { type: 'text', text: 'Describe this scene' },
-        { type: 'image_url', image_url: { url: PNG_URL } },
+        { type: 'image_url', image_url: { url: imageUrl } },
       ],
     },
   ],
@@ -49,7 +57,7 @@ async function withProxy(configOverrides, upstreamImpl, run) {
   };
   const config = {
     ...loadConfig({}),
-    upstreamKey: 'server-secret',
+    geminiApiKey: 'server-gemini-secret',
     firebaseProjectId: PROJECT,
     ...configOverrides,
   };
@@ -64,9 +72,18 @@ async function withProxy(configOverrides, upstreamImpl, run) {
 }
 
 const okUpstream = async () =>
-  new Response(JSON.stringify({ choices: [{ message: { content: '{"description":"A desk.","items":["desk"]}' } }] }), {
-    status: 200,
-  });
+  new Response(
+    JSON.stringify({
+      candidates: [
+        {
+          content: {
+            parts: [{ text: '{"description":"A desk.","items":["desk"]}' }],
+          },
+        },
+      ],
+    }),
+    { status: 200 },
+  );
 
 const post = (base, body, token) =>
   fetch(`${base}/describe`, {
@@ -105,16 +122,66 @@ test('validateBody accepts a single text+image request and rejects others', () =
   assert.match(validateBody(remote), /data URL/);
 });
 
-test('forwards a valid request with the server key and a server-chosen model', async () => {
-  await withProxy({ model: 'server-model' }, okUpstream, async (base, calls) => {
-    const res = await post(base, goodBody(), makeToken());
-    assert.equal(res.status, 200);
-    const json = await res.json();
-    assert.equal(json.choices[0].message.content.includes('A desk.'), true);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].init.headers.Authorization, 'Bearer server-secret');
-    assert.equal(JSON.parse(calls[0].init.body).model, 'server-model');
-  });
+test('loadConfig uses Gemini defaults and handles empty PORT', () => {
+  const cfg = loadConfig({ GEMINI_API_KEY: 'k', PORT: '' });
+  assert.equal(cfg.port, 8787);
+  assert.equal(cfg.model, 'gemini-2.5-flash');
+  assert.equal(cfg.geminiApiKey, 'k');
+  assert.equal(cfg.geminiApiBaseUrl, 'https://generativelanguage.googleapis.com/v1beta');
+  assert.equal(cfg.requireAuth, true);
+  assert.equal(cfg.upstreamTimeoutMs, 25000);
+});
+
+test('forwards JPEG, PNG, and WebP images as Gemini inlineData and preserves /describe response', async () => {
+  const cases = [
+    [JPEG_URL, 'image/jpeg', '/9j/4AAQ='],
+    [PNG_URL, 'image/png', 'iVBORw0KGgo='],
+    [WEBP_URL, 'image/webp', 'UklGRh4A='],
+  ];
+  for (const [dataUrl, expectedMime, expectedData] of cases) {
+    await withProxy({ model: 'gemini-2.5-flash' }, okUpstream, async (base, calls) => {
+      const res = await post(base, goodBody(dataUrl), makeToken());
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(json.choices[0].message.content, '{"description":"A desk.","items":["desk"]}');
+      assert.equal(calls.length, 1);
+      assert.equal(
+        calls[0].url,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+      );
+      assert.equal(calls[0].init.headers['x-goog-api-key'], 'server-gemini-secret');
+      assert.equal(calls[0].init.headers.Authorization, undefined);
+      const sent = JSON.parse(calls[0].init.body);
+      assert.equal(sent.model, undefined);
+      assert.equal(sent.contents[0].parts[0].text, 'Describe this scene');
+      assert.deepEqual(sent.contents[0].parts[1].inlineData, {
+        mimeType: expectedMime,
+        data: expectedData,
+      });
+      assert.equal(sent.generationConfig.responseMimeType, 'application/json');
+      assert.equal(sent.generationConfig.maxOutputTokens, 1024);
+    });
+  }
+});
+
+test('buildGeminiRequest and extractGeminiText ignore thought parts and handle empty responses', () => {
+  assert.equal(buildGeminiRequest(goodBody(JPEG_URL)).contents[0].parts[1].inlineData.mimeType, 'image/jpeg');
+  assert.equal(extractGeminiText({ candidates: [] }), null);
+  assert.equal(
+    extractGeminiText({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: 'internal reasoning' },
+              { text: '{"description":"A chair.","items":["chair"]}' },
+            ],
+          },
+        },
+      ],
+    }),
+    '{"description":"A chair.","items":["chair"]}',
+  );
 });
 
 test('rejects requests without a valid Firebase token', async () => {
@@ -125,8 +192,8 @@ test('rejects requests without a valid Firebase token', async () => {
   });
 });
 
-test('returns 503 when the provider key is not configured', async () => {
-  await withProxy({ upstreamKey: '' }, okUpstream, async (base) => {
+test('returns 503 when GEMINI_API_KEY is not configured', async () => {
+  await withProxy({ geminiApiKey: '' }, okUpstream, async (base) => {
     assert.equal((await post(base, goodBody(), makeToken())).status, 503);
   });
 });
@@ -139,10 +206,12 @@ test('returns 400 for malformed JSON and invalid bodies', async () => {
   });
 });
 
-test('maps provider failures without leaking provider bodies', async () => {
+test('maps Gemini failures and invalid payloads without leaking upstream bodies', async () => {
   const cases = [
     [async () => new Response('secret provider detail', { status: 500 }), 502],
     [async () => new Response('busy', { status: 429 }), 429],
+    [async () => new Response('not json', { status: 200 }), 502],
+    [async () => new Response(JSON.stringify({ candidates: [] }), { status: 200 }), 502],
     [async () => { throw new TypeError('fetch failed'); }, 502],
     [async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }, 504],
   ];
@@ -183,7 +252,7 @@ test('unknown routes return 404', async () => {
 test('prunes idle rate-limit entries so memory stays bounded', async () => {
   let hits;
   let clock = 1_000_000;
-  const config = { ...loadConfig({}), upstreamKey: 'k', firebaseProjectId: PROJECT, requireAuth: false, maxTrackedKeys: 2 };
+  const config = { ...loadConfig({}), geminiApiKey: 'k', firebaseProjectId: PROJECT, requireAuth: false, maxTrackedKeys: 2 };
   const handler = createHandler(config, {
     fetch: async () => okUpstream(),
     getCerts,
