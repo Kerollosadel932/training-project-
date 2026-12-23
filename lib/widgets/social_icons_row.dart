@@ -35,16 +35,19 @@ class SocialIconsRow extends StatelessWidget {
           children: [
             IconButton(
               iconSize: 56,
+              tooltip: 'Sign in with Google',
               onPressed: () => onTap('Google'),
               icon: const Icon(Icons.g_mobiledata, color: AppColors.google),
             ),
             IconButton(
               iconSize: 44,
+              tooltip: 'Sign in with Facebook',
               onPressed: () => onTap('Facebook'),
               icon: const Icon(Icons.facebook, color: AppColors.facebook),
             ),
             IconButton(
               iconSize: 48,
+              tooltip: 'Sign in with Apple',
               onPressed: () => onTap('Apple'),
               icon: Icon(Icons.apple, color: theme.colorScheme.onSurface),
             ),

@@ -1,0 +1,15 @@
+{
+  "name": "guidepath-vision-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Thin server-side proxy that keeps the vision provider API key out of the GuidePath Flutter app.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

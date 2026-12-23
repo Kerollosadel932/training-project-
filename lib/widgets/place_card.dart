@@ -14,7 +14,16 @@ class PlaceCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
 
-    return Card(
+    final String addressPart =
+        place.address == null ? '' : ', ${place.address}';
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: '${place.name}, ${place.category.label}, '
+          '${place.distanceLabel} away$addressPart',
+      hint: 'Double tap for walking directions',
+      onTap: onTap,
+      child: Card(
       elevation: 1,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -33,10 +42,11 @@ class PlaceCard extends StatelessWidget {
           style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
         ),
         subtitle: Text(
-          '${place.category} • ${place.distanceMeters} m',
+          '${place.category.label} • ${place.distanceLabel}',
           style: theme.textTheme.bodySmall,
         ),
-        trailing: Icon(Icons.chevron_right, color: scheme.primary),
+        trailing: Icon(Icons.directions_walk, color: scheme.primary),
+      ),
       ),
     );
   }

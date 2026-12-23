@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/medicine.dart';
 import '../../data/models/ocr_result.dart';
+import '../../data/repositories/medicine_repository.dart';
 import '../../widgets/camera_capture_view.dart';
 import '../../widgets/pill_back_button.dart';
 
@@ -32,11 +33,31 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
   int _minute = 0;
   bool _initialized = false;
   bool _scanning = false;
+  bool _saving = false;
+  MedicineRepository? _listenedRepository;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_initialized) return;
+    final repository = AppScope.of(context).medicineRepository;
+    if (!identical(repository, _listenedRepository)) {
+      _listenedRepository?.removeListener(_onRepositoryChanged);
+      _listenedRepository = repository;
+      repository.addListener(_onRepositoryChanged);
+    }
+    _initializeFromRepository();
+  }
+
+  void _onRepositoryChanged() {
+    if (!mounted) return;
+    if (!_initialized) _initializeFromRepository();
+    if (mounted) setState(() {});
+  }
+
+  void _initializeFromRepository() {
+    final MedicineRepository? repository = _listenedRepository;
+    if (repository == null) return;
+    if (_initialized || !repository.isReady) return;
     _initialized = true;
     final String? id = widget.medicineId;
     if (id != null && id.isNotEmpty) {
@@ -56,6 +77,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
 
   @override
   void dispose() {
+    _listenedRepository?.removeListener(_onRepositoryChanged);
     _nameController.dispose();
     _doseController.dispose();
     _notesController.dispose();
@@ -132,47 +154,110 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     final AppServices services = AppScope.of(context);
+    final repository = services.medicineRepository;
+    if (!repository.isReady ||
+        (widget.medicineId != null && _editingMedicine == null)) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Medicine data is not ready. Please return and try again.')),
+        );
+      return;
+    }
 
-    if (_editingMedicine == null) {
-      services.medicineRepository.add(
-        name: _nameController.text,
-        dose: _doseController.text,
-        frequency: _frequency,
-        hour: _hour,
-        minute: _minute,
-        notes: _notesController.text,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Medicine saved')));
-      }
-    } else {
-      services.medicineRepository.update(
-        _editingMedicine!.copyWith(
-          name: _nameController.text.trim(),
-          dose: _doseController.text.trim(),
+    setState(() => _saving = true);
+    try {
+      if (_editingMedicine == null) {
+        await repository.add(
+          name: _nameController.text,
+          dose: _doseController.text,
           frequency: _frequency,
           hour: _hour,
           minute: _minute,
-          notes: _notesController.text.trim(),
-          clearSnooze: true,
-        ),
+          notes: _notesController.text,
+        );
+      } else {
+        await repository.update(
+          _editingMedicine!.copyWith(
+            name: _nameController.text.trim(),
+            dose: _doseController.text.trim(),
+            frequency: _frequency,
+            hour: _hour,
+            minute: _minute,
+            notes: _notesController.text.trim(),
+            clearSnooze: true,
+          ),
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'AddEditMedicineScreen._save failed '
+        '(editing=${_editingMedicine != null}): $error\n$stackTrace',
       );
+      if (!mounted) return;
+      final String message = error is StateError
+          ? 'Your account session changed. Please return and try again.'
+          : 'Medicine could not be saved. Please try again.';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+      return;
+    } finally {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('Medicine updated')));
+        setState(() => _saving = false);
       }
     }
 
-    if (mounted) Navigator.pop(context, true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+              _editingMedicine == null ? 'Medicine saved' : 'Medicine updated'),
+        ),
+      );
+    Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final repository = AppScope.of(context).medicineRepository;
+    if (!repository.isReady) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: PillBackButton(),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: repository.lastError == null
+                      ? const CircularProgressIndicator()
+                      : const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Medicine data could not be loaded. Please sign in again or try later.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final Color navy = scheme.onSurface;
@@ -258,10 +343,9 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                     TextFormField(
                       controller: _nameController,
                       textInputAction: TextInputAction.next,
-                      decoration:
-                          _inputDecoration('e.g. Vitamin D', navy, primary, cardBg),
-                      validator: (v) =>
-                          Validators.nonEmpty(v, 'medicine name'),
+                      decoration: _inputDecoration(
+                          'e.g. Vitamin D', navy, primary, cardBg),
+                      validator: (v) => Validators.nonEmpty(v, 'medicine name'),
                     ),
                     const SizedBox(height: 12),
                     _fieldLabel('Dose', navy),
@@ -301,9 +385,8 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                                   height: 44,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: selected
-                                        ? primary
-                                        : Colors.transparent,
+                                    color:
+                                        selected ? primary : Colors.transparent,
                                     borderRadius: BorderRadius.circular(26),
                                   ),
                                   child: Padding(
@@ -428,7 +511,7 @@ class _AddEditMedicineScreenState extends State<AddEditMedicineScreen> {
                         Expanded(
                           flex: 3,
                           child: ElevatedButton(
-                            onPressed: _save,
+                            onPressed: _saving ? null : _save,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.yellow,
                               foregroundColor: AppColors.navy,

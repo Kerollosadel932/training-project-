@@ -13,6 +13,8 @@ class AuthResult {
 }
 
 abstract class AuthService {
+  Stream<AuthUser?> get authStateChanges =>
+      Stream<AuthUser?>.fromFuture(getCurrentUser());
   Future<AuthUser?> getCurrentUser();
   Future<bool> isLoggedIn();
   Future<AuthResult> login({required String email, required String password});
@@ -25,6 +27,8 @@ abstract class AuthService {
   Future<void> logout();
 }
 
+typedef LocalAuthRepository = AuthRepository;
+
 /// Local development [AuthService] backed by [SharedPreferences].
 ///
 /// Replace this implementation with a remote auth provider (e.g., Firebase Auth
@@ -34,6 +38,10 @@ class AuthRepository implements AuthService {
 
   static const String _usersKey = 'guidepath_auth_users';
   static const String _currentUserKey = 'guidepath_current_user';
+
+  @override
+  Stream<AuthUser?> get authStateChanges =>
+      Stream<AuthUser?>.fromFuture(getCurrentUser());
 
   @override
   Future<AuthUser?> getCurrentUser() async {

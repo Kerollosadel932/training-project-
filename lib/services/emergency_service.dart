@@ -45,11 +45,7 @@ class EmergencyService {
         .where((p) => p.isNotEmpty)
         .join(',');
     final String body = _buildSosMessage(info);
-    final Uri smsUri = Uri(
-      scheme: 'sms',
-      path: recipients,
-      queryParameters: {'body': body},
-    );
+    final Uri smsUri = buildSmsUri(recipients, body);
 
     try {
       if (await canLaunchUrl(smsUri)) {
@@ -70,6 +66,19 @@ class EmergencyService {
           'Alert was NOT sent: this device has no SMS handler or telephony permissions available.',
     );
   }
+
+  /// Builds the `sms:` link. The body is percent-encoded (spaces as `%20`)
+  /// because `Uri.queryParameters` would encode spaces as `+`, which many
+  /// Android SMS apps display literally.
+  @visibleForTesting
+  static Uri buildSmsUri(String recipients, String body) => Uri(
+        scheme: 'sms',
+        path: recipients,
+        query: 'body=${Uri.encodeComponent(body)}',
+      );
+
+  @visibleForTesting
+  String buildSosMessage(EmergencyInfo info) => _buildSosMessage(info);
 
   String _buildSosMessage(EmergencyInfo info) {
     final List<String> parts = ['SOS! I need emergency assistance.'];

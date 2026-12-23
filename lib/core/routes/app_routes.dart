@@ -17,6 +17,7 @@ import '../../screens/medicine/add_edit_medicine_screen.dart';
 import '../../screens/medicine/medicine_details_screen.dart';
 import '../../screens/medicine/medicine_organizer_screen.dart';
 import '../../screens/medicine/medicine_reminder_screen.dart';
+import '../../screens/places/places_screen.dart';
 import '../../screens/scene/scene_capture_screen.dart';
 import '../../screens/scene/scene_description_screen.dart';
 import '../../screens/splash/splash_screen.dart';
@@ -47,6 +48,7 @@ class AppRoutes {
   static const String audioLibrary = '/audio-library';
   static const String audioBrowse = '/audio-browse';
   static const String audioPlayer = '/audio-player';
+  static const String places = '/places';
 
   static Map<String, WidgetBuilder> get routes => buildRoutes();
 
@@ -101,6 +103,7 @@ class AppRoutes {
               args: ModalRoute.of(context)?.settings.arguments
                   as AudioBrowseArgs?,
             ),
+        places: (_) => const PlacesScreen(),
         audioPlayer: (context) => AudioBookPlayerScreen(
               bookId: ModalRoute.of(context)?.settings.arguments as String?,
             ),

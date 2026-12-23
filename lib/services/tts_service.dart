@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -5,14 +7,21 @@ import 'package:settings_screen/main.dart' show AppSettings;
 
 enum TtsPlaybackState { idle, playing, paused, stopped }
 
+typedef TtsHapticFeedback = Future<void> Function();
+
 class TtsService {
-  TtsService({AppSettings? settings, FlutterTts? tts})
-      : _settings = settings,
-        _tts = tts ?? FlutterTts() {
+  TtsService({
+    AppSettings? settings,
+    FlutterTts? tts,
+    TtsHapticFeedback? hapticFeedback,
+  })  : _settings = settings,
+        _tts = tts ?? FlutterTts(),
+        _hapticFeedback = hapticFeedback ?? HapticFeedback.lightImpact {
     _configureHandlers();
   }
 
   final FlutterTts _tts;
+  final TtsHapticFeedback _hapticFeedback;
   AppSettings? _settings;
 
   final ValueNotifier<TtsPlaybackState> state =
@@ -76,7 +85,7 @@ class TtsService {
     } catch (_) {}
 
     if (_settings?.vibe ?? false) {
-      HapticFeedback.lightImpact();
+      unawaited(_hapticFeedback());
     }
 
     await _applySettings();

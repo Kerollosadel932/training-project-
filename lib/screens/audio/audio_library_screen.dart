@@ -97,6 +97,23 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
     );
   }
 
+  Future<void> _toggleFavorite(
+    AudioLibraryRepository repository,
+    String bookId,
+  ) async {
+    try {
+      await repository.toggleFavorite(bookId);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+              content: Text('Favorite could not be saved. Please try again.')),
+        );
+    }
+  }
+
   void _openBrowseScreen({
     AudioCategory? category,
     bool favoritesOnly = false,
@@ -130,8 +147,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
     final Color surface = scheme.surface;
     final bool isDark = theme.brightness == Brightness.dark;
     final Color mutedColor = scheme.onSurfaceVariant;
-    final Color primaryFill =
-        isDark ? AppColors.darkPrimaryContainer : primary;
+    final Color primaryFill = isDark ? AppColors.darkPrimaryContainer : primary;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
@@ -148,6 +164,19 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
               child: ListenableBuilder(
                 listenable: repo,
                 builder: (context, _) {
+                  if (!repo.isReady) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: repo.lastError == null
+                            ? const CircularProgressIndicator()
+                            : const Text(
+                                'Audio library could not be loaded. Please sign in again or try later.',
+                                textAlign: TextAlign.center,
+                              ),
+                      ),
+                    );
+                  }
                   final AudioBook? recent = repo.getRecentlyPlayed();
                   final List<AudioBook> favorites = repo.getFavorites();
                   final bool isFiltering =
@@ -185,6 +214,18 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                               fontSize: 30,
                               fontWeight: FontWeight.w800,
                               color: navy,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Semantics(
+                          container: true,
+                          child: Text(
+                            AppStrings.audioSampleNotice,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.35,
+                              color: mutedColor,
                             ),
                           ),
                         ),
@@ -464,7 +505,7 @@ class _AudioLibraryScreenState extends State<AudioLibraryScreen> {
                                       book: book,
                                       showFavoriteToggle: true,
                                       onToggleFavorite: () =>
-                                          repo.toggleFavorite(book.id),
+                                          _toggleFavorite(repo, book.id),
                                       onPlay: () => _openBookPlayer(book),
                                     ),
                                   ),

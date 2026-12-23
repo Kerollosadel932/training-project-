@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_services.dart';
@@ -76,34 +78,57 @@ class _HelpScreenState extends State<HelpScreen> {
 
   int _expandedIndex = 1; // Matches Canva screenshot: "Describe a scene" open
   int? _playingSectionIndex;
+  int _playbackRequest = 0;
 
   Future<void> _playFullGuide() async {
     final TtsService tts = AppScope.of(context).tts;
     if (tts.state.value == TtsPlaybackState.playing &&
         _playingSectionIndex == -1) {
+      final int request = ++_playbackRequest;
       await tts.stop();
-      setState(() => _playingSectionIndex = null);
+      if (mounted && request == _playbackRequest) {
+        setState(() => _playingSectionIndex = null);
+      }
       return;
     }
+    final int request = ++_playbackRequest;
     setState(() => _playingSectionIndex = -1);
     final List<String> allLines = [
       for (final topic in _topics) ...[topic.title, ...topic.lines],
     ];
-    await tts.speakLines(allLines);
-    if (mounted) setState(() => _playingSectionIndex = null);
+    try {
+      await tts.speakLines(allLines);
+    } catch (_) {
+      // Keep the Help screen usable if a platform TTS implementation fails.
+    } finally {
+      if (mounted && request == _playbackRequest) {
+        setState(() => _playingSectionIndex = null);
+      }
+    }
   }
 
   Future<void> _playSection(int index) async {
     final TtsService tts = AppScope.of(context).tts;
     if (tts.state.value == TtsPlaybackState.playing &&
         _playingSectionIndex == index) {
+      final int request = ++_playbackRequest;
       await tts.stop();
-      setState(() => _playingSectionIndex = null);
+      if (mounted && request == _playbackRequest) {
+        setState(() => _playingSectionIndex = null);
+      }
       return;
     }
+    final int request = ++_playbackRequest;
     setState(() => _playingSectionIndex = index);
-    await tts.speakLines([_topics[index].title, ..._topics[index].lines]);
-    if (mounted) setState(() => _playingSectionIndex = null);
+    try {
+      await tts.speakLines([_topics[index].title, ..._topics[index].lines]);
+    } catch (_) {
+      // Keep the Help screen usable if a platform TTS implementation fails.
+    } finally {
+      if (mounted && request == _playbackRequest) {
+        setState(() => _playingSectionIndex = null);
+      }
+    }
   }
 
   @override
@@ -116,7 +141,13 @@ class _HelpScreenState extends State<HelpScreen> {
     final bool isDark = theme.brightness == Brightness.dark;
     final Color cardBg = isDark ? scheme.surfaceContainer : scheme.surface;
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && _playingSectionIndex != null) {
+          unawaited(AppScope.maybeOf(context)?.tts.stop());
+        }
+      },
+      child: Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -127,9 +158,17 @@ class _HelpScreenState extends State<HelpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Align(
+                  Align(
                     alignment: Alignment.centerLeft,
-                    child: PillBackButton(),
+                    child: PillBackButton(
+                      onPressed: () async {
+                        if (_playingSectionIndex != null) {
+                          _playbackRequest++;
+                          await AppScope.of(context).tts.stop();
+                        }
+                        if (context.mounted) Navigator.maybePop(context);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -144,9 +183,7 @@ class _HelpScreenState extends State<HelpScreen> {
                   ElevatedButton.icon(
                     onPressed: _playFullGuide,
                     icon: Icon(
-                      _playingSectionIndex == -1
-                          ? Icons.stop
-                          : Icons.volume_up,
+                      _playingSectionIndex == -1 ? Icons.stop : Icons.volume_up,
                       color: onPrimary,
                     ),
                     label: Text(
@@ -283,6 +320,7 @@ class _HelpScreenState extends State<HelpScreen> {
         ),
       ),
       bottomNavigationBar: const AppNavBar(),
+      ),
     );
   }
 }
