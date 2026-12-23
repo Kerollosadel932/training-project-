@@ -59,15 +59,29 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
     setState(() => _loading = true);
     final AppServices services = AppScope.of(context);
     final String lang = services.settings?.lang ?? 'en';
-    final SceneDescriptionResult res =
-        await services.vision.describeScene(bytes, languageCode: lang);
+    SceneDescriptionResult res;
+    try {
+      res = await services.vision.describeScene(bytes, languageCode: lang);
+    } catch (_) {
+      res = SceneDescriptionResult(
+        description: '',
+        detectedItems: const [],
+        isConfigured: services.vision.isConfigured,
+        errorMessage:
+            'Could not describe this scene. Check your connection and try again.',
+      );
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _result = res;
     });
     if (res.hasContent) {
-      await services.tts.speak(res.description);
+      try {
+        await services.tts.speak(res.description);
+      } catch (_) {
+        // Keep the description on screen if the speech plugin is unavailable.
+      }
     }
   }
 
@@ -363,16 +377,19 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _result?.errorMessage ??
-                      'No scene description is available for this photo.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: navy,
-                    height: 1.4,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _result?.errorMessage ??
+                        'No scene description is available for this photo.',
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: navy,
+                      height: 1.4,
+                    ),
                   ),
                 ),
-                if (_result?.isConfigured ?? false) ...[
+                if (_result?.canRetry ?? false) ...[
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _analyzeScene,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'core/app_services.dart';
 import 'core/constants/app_strings.dart';
 import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
+import 'data/models/auth_user.dart';
 import 'services/tts_service.dart';
 import 'widgets/app_nav_bar.dart';
 
@@ -32,6 +34,14 @@ class _GuidePathAppState extends State<GuidePathApp> {
   late final Future<AppSettings> _settingsFuture;
   late final Map<String, WidgetBuilder> _routes;
   AppSettings? _listeningSettings;
+  StreamSubscription<AuthUser?>? _authSubscription;
+  String? _boundUid;
+
+  static const Set<String> _publicRoutes = {
+    AppRoutes.splash,
+    AppRoutes.auth,
+    AppRoutes.forgotPassword,
+  };
 
   void _attachSettingsListener(AppSettings settings) {
     if (_listeningSettings == settings) return;
@@ -81,7 +91,18 @@ class _GuidePathAppState extends State<GuidePathApp> {
             return _services.settings!;
           });
 
-    _routes = AppRoutes.buildRoutes(
+    _authSubscription = _services.auth.authStateChanges.listen((AuthUser? user) {
+      final String? nextUid = user?.id;
+      if (nextUid == _boundUid) return;
+      _boundUid = nextUid;
+      if (nextUid != null) {
+        unawaited(_services.bindUser(nextUid));
+      } else {
+        unawaited(_services.clearUser());
+      }
+    });
+
+    final Map<String, WidgetBuilder> rawRoutes = AppRoutes.buildRoutes(
       initialSettings,
       (_) => FutureBuilder<AppSettings>(
         future: _settingsFuture,
@@ -98,10 +119,22 @@ class _GuidePathAppState extends State<GuidePathApp> {
         },
       ),
     );
+    _routes = rawRoutes.map((String name, WidgetBuilder builder) {
+      if (_publicRoutes.contains(name)) {
+        return MapEntry(name, builder);
+      }
+      return MapEntry(
+        name,
+        (BuildContext context) => _ProtectedRouteGuard(
+          child: builder(context),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _listeningSettings?.removeListener(_onSettingsChanged);
     if (_ownsTts) {
       _services.tts.dispose();
@@ -147,6 +180,61 @@ class _GuidePathAppState extends State<GuidePathApp> {
           ),
           child: child,
         );
+      },
+    );
+  }
+}
+
+/// Prevents unauthenticated users from viewing protected routes.
+class _ProtectedRouteGuard extends StatefulWidget {
+  const _ProtectedRouteGuard({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ProtectedRouteGuard> createState() => _ProtectedRouteGuardState();
+}
+
+class _ProtectedRouteGuardState extends State<_ProtectedRouteGuard> {
+  Future<bool>? _authCheckFuture;
+  bool _redirectScheduled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _authCheckFuture ??= AppScope.of(context).auth.isLoggedIn();
+  }
+
+  void _redirectToAuth() {
+    if (_redirectScheduled) return;
+    _redirectScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRoutes.auth,
+        (route) => false,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _authCheckFuture,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.data != true) {
+          _redirectToAuth();
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        return widget.child;
       },
     );
   }

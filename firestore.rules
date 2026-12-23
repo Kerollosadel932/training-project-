@@ -1,0 +1,143 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalTimestampOrIsoString(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        data[field] is timestamp ||
+        (data[field] is string && data[field].size() <= 64);
+    }
+
+    function isValidSettings(settings) {
+      return settings is map &&
+        settings.keys().hasOnly(['rate', 'lang', 'size', 'contrast', 'darkMode', 'vibe']) &&
+        (!('rate' in settings) || (settings.rate is int && settings.rate >= 0 && settings.rate <= 4)) &&
+        (!('lang' in settings) || settings.lang in ['en', 'ar']) &&
+        (!('size' in settings) || settings.size in ['standard', 'large', 'xl']) &&
+        (!('contrast' in settings) || settings.contrast is bool) &&
+        (!('darkMode' in settings) || settings.darkMode is bool) &&
+        (!('vibe' in settings) || settings.vibe is bool);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasOnly(['name', 'email', 'settings', 'createdAt', 'updatedAt']) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'email', 254) &&
+        (!('settings' in data) || isValidSettings(data.settings));
+    }
+
+    function isValidEmergencyContact(data) {
+      return data.keys().hasOnly(['id', 'name', 'phone', 'updatedAt']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30;
+    }
+
+    function isValidEmergencyInfo(data) {
+      return data.keys().hasOnly(['name', 'phone', 'bloodType', 'allergy', 'note', 'updatedAt']) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'phone', 30) &&
+        isOptionalString(data, 'bloodType', 16) &&
+        isOptionalString(data, 'allergy', 300) &&
+        isOptionalString(data, 'note', 500);
+    }
+
+    function isValidMedicine(data, medicineId) {
+      return data.keys().hasOnly([
+          'id', 'name', 'dose', 'frequency', 'hour', 'minute', 'notes',
+          'addedAt', 'status', 'lastTakenLabel', 'snoozedHour',
+          'snoozedMinute', 'statusDate', 'lastTakenAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == medicineId && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        data.dose is string && data.dose.size() > 0 && data.dose.size() <= 200 &&
+        data.frequency in ['onceDaily', 'twiceDaily', 'threeTimes'] &&
+        data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+        data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalTimestampOrIsoString(data, 'addedAt') &&
+        data.status in ['taken', 'upcoming', 'snoozed', 'skipped'] &&
+        isOptionalString(data, 'lastTakenLabel', 120) &&
+        isOptionalIntRange(data, 'snoozedHour', 0, 23) &&
+        isOptionalIntRange(data, 'snoozedMinute', 0, 59) &&
+        isOptionalString(data, 'statusDate', 20) &&
+        isOptionalTimestampOrIsoString(data, 'lastTakenAt') &&
+        isOptionalTimestampOrIsoString(data, 'updatedAt');
+    }
+
+    function isValidAudioProgress(data, audioId) {
+      return data.keys().hasOnly([
+          'audioId', 'isFavorite', 'currentChapter', 'currentLineIndex',
+          'progress', 'lastPlayedAt', 'updatedAt'
+        ]) &&
+        data.audioId is string && data.audioId == audioId && data.audioId.size() > 0 && data.audioId.size() <= 128 &&
+        data.isFavorite is bool &&
+        data.currentChapter is int && data.currentChapter >= 1 && data.currentChapter <= 10000 &&
+        data.currentLineIndex is int && data.currentLineIndex >= 0 && data.currentLineIndex <= 100000 &&
+        data.progress is number && data.progress >= 0 && data.progress <= 1 &&
+        isOptionalTimestampOrIsoString(data, 'lastPlayedAt') &&
+        isOptionalTimestampOrIsoString(data, 'updatedAt');
+    }
+
+    // User profile and UID-scoped subcollections. Documents remain local (Hive)
+    // and are intentionally not exposed here; everything not listed is denied.
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      // Emergency contacts
+      match /emergencyContacts/{contactId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidEmergencyContact(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Emergency medical info
+      match /meta/emergencyInfo {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidEmergencyInfo(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      // Medicines
+      match /medicines/{medicineId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidMedicine(request.resource.data, medicineId);
+        allow delete: if isOwner(uid);
+      }
+
+      // Audio library per-user progress and favorites
+      match /audioProgress/{audioId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidAudioProgress(request.resource.data, audioId);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

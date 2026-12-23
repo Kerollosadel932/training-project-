@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/routes/app_routes.dart';
+import '../../data/models/auth_user.dart';
 import '../../widgets/brand_name.dart';
 import '../../widgets/logo_image.dart';
 
@@ -26,11 +27,17 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _navigateNext() async {
     if (!mounted) return;
-    final bool loggedIn = await AppScope.of(context).auth.isLoggedIn();
+    final AppServices services = AppScope.of(context);
+    final AuthUser? user = await services.auth.getCurrentUser();
+    if (user != null) {
+      await services.bindUser(user.id);
+    } else {
+      await services.clearUser();
+    }
     if (!mounted) return;
     Navigator.pushReplacementNamed(
       context,
-      loggedIn ? AppRoutes.home : AppRoutes.auth,
+      user != null ? AppRoutes.home : AppRoutes.auth,
     );
   }
 

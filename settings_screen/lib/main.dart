@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -5,17 +7,36 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------------------------------------------------------------- state
 
+typedef SettingsHapticFeedback = Future<void> Function();
+
 class AppSettings extends ChangeNotifier {
-  AppSettings(this._prefs) {
-    rate = _prefs.getInt('rate') ?? 2;
-    lang = _prefs.getString('lang') ?? 'en';
-    size = _prefs.getString('size') ?? 'large';
-    contrast = _prefs.getBool('contrast') ?? false;
-    darkMode = _prefs.getBool('darkMode') ?? false;
-    vibe = _prefs.getBool('vibe') ?? true;
+  AppSettings(
+    this._prefs, {
+    SettingsHapticFeedback? hapticFeedback,
+  }) : _hapticFeedback = hapticFeedback ?? HapticFeedback.lightImpact {
+    // Stored values are validated so a corrupted or outdated preference can
+    // never leave the app with an unsupported language, text size or rate.
+    rate = _read<int>('rate', 2).clamp(0, 4);
+    final String storedLang = _read<String>('lang', 'en');
+    lang = storedLang == 'ar' ? 'ar' : 'en';
+    final String storedSize = _read<String>('size', 'large');
+    size = textScales.containsKey(storedSize) ? storedSize : 'large';
+    contrast = _read<bool>('contrast', false);
+    darkMode = _read<bool>('darkMode', false);
+    vibe = _read<bool>('vibe', true);
+  }
+
+  T _read<T extends Object>(String key, T fallback) {
+    try {
+      final Object? value = _prefs.get(key);
+      return value is T ? value : fallback;
+    } catch (_) {
+      return fallback;
+    }
   }
 
   final SharedPreferences _prefs;
+  final SettingsHapticFeedback _hapticFeedback;
 
   int rate = 2; // 0..4
   String lang = 'en'; // en | ar
@@ -35,7 +56,7 @@ class AppSettings extends ChangeNotifier {
     _prefs.setBool('contrast', contrast);
     _prefs.setBool('darkMode', darkMode);
     _prefs.setBool('vibe', vibe);
-    if (vibe) HapticFeedback.lightImpact();
+    if (vibe) unawaited(_hapticFeedback());
     notifyListeners();
   }
 
@@ -45,11 +66,13 @@ class AppSettings extends ChangeNotifier {
   }
 
   void setLang(String v) {
+    if (v != 'en' && v != 'ar') return;
     lang = v;
     _changed();
   }
 
   void setSize(String v) {
+    if (!textScales.containsKey(v)) return;
     size = v;
     _changed();
   }
@@ -89,9 +112,8 @@ class SettingsApp extends StatelessWidget {
       builder: (context, _) {
         final hc = settings.contrast;
         final dark = settings.darkMode;
-        final navy = dark
-            ? Colors.white
-            : (hc ? Colors.black : const Color(0xFF0A1A4A));
+        final navy =
+            dark ? Colors.white : (hc ? Colors.black : const Color(0xFF0A1A4A));
         final bg = dark
             ? (hc ? Colors.black : const Color(0xFF0E1726))
             : (hc ? Colors.white : const Color(0xFFF3F5FA));
@@ -138,16 +160,18 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.settings,
     this.bottomNavigationBar,
+    this.tts,
   });
   final AppSettings settings;
   final Widget? bottomNavigationBar;
+  final FlutterTts? tts;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  final FlutterTts _tts = FlutterTts();
+  late final FlutterTts _tts = widget.tts ?? FlutterTts();
 
   AppSettings get s => widget.settings;
   bool get _dark => s.darkMode;
@@ -173,10 +197,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _testVoice() async {
     final isAr = s.lang == 'ar';
-    await _tts.stop();
-    await _tts.setLanguage(isAr ? 'ar-EG' : 'en-US');
-    await _tts.setSpeechRate(AppSettings.ttsRates[s.rate]);
-    await _tts.speak(isAr ? 'هذا اختبار للصوت' : 'This is a voice test');
+    try {
+      await _tts.stop();
+      await _tts.setLanguage(isAr ? 'ar-EG' : 'en-US');
+      await _tts.setSpeechRate(AppSettings.ttsRates[s.rate]);
+      await _tts.speak(isAr ? 'هذا اختبار للصوت' : 'This is a voice test');
+    } catch (_) {
+      // Keep Settings usable when TTS channel is unavailable.
+    }
   }
 
   @override
@@ -471,8 +499,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Expanded(child: ExcludeSemantics(child: _bold(label))),
               Row(children: [
                 ExcludeSemantics(
-                  child: Text(value ? 'On' : 'Off',
-                      style: TextStyle(color: navy)),
+                  child:
+                      Text(value ? 'On' : 'Off', style: TextStyle(color: navy)),
                 ),
                 const SizedBox(width: 8),
                 ExcludeFocus(

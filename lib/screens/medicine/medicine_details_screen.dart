@@ -86,16 +86,25 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    AppScope.of(context).medicineRepository.delete(medicine.id);
-    Navigator.pop(context);
+    try {
+      await AppScope.of(context).medicineRepository.delete(medicine.id);
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+              content:
+                  Text('Medicine could not be deleted. Please try again.')),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final String? id = widget.medicineId;
-    final Medicine? medicine = id == null
-        ? null
-        : AppScope.of(context).medicineRepository.getById(id);
+    final medicineRepo = AppScope.of(context).medicineRepository;
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final Color navy = scheme.onSurface;
@@ -112,8 +121,29 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
           child: ConstrainedBox(
             constraints:
                 const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
-            child: medicine == null
-                ? Padding(
+            child: ListenableBuilder(
+              listenable: medicineRepo,
+              builder: (context, _) {
+                if (!medicineRepo.isReady) {
+                  final String? error = medicineRepo.lastError;
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: error == null
+                          ? const CircularProgressIndicator()
+                          : Text(
+                              'Medicine data could not be loaded. Please sign in again or try later.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: scheme.error),
+                            ),
+                    ),
+                  );
+                }
+                final Medicine? medicine =
+                    id == null ? null : medicineRepo.getById(id);
+
+                if (medicine == null) {
+                  return Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,203 +156,207 @@ class _MedicineDetailsScreenState extends State<MedicineDetailsScreen> {
                         ),
                       ],
                     ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Align(
-                          alignment: Alignment.centerLeft,
-                          child: PillBackButton(),
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: PillBackButton(),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Medicine Details',
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          color: navy,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Medicine Details',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w800,
-                            color: navy,
-                          ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: primary, width: 1.5),
                         ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: primary, width: 1.5),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      medicine.name,
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        color: navy,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      medicine.dose,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        color: navy,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Added ${Medicine.formatDate(medicine.addedAt)}',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: mutedColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const MedicineStatusBadge(
-                                label: 'Active',
-                                backgroundColor: AppColors.green,
-                                textColor: AppColors.white,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        ElevatedButton(
-                          onPressed: () => _speakDetails(medicine),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: primary,
-                            foregroundColor: onPrimary,
-                            minimumSize: const Size.fromHeight(50),
-                            shape: const StadiumBorder(),
-                          ),
-                          child: Text(
-                            'Hear medicine details',
-                            style: TextStyle(
-                              color: onPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _DetailInfoCard(
-                          label: 'Schedule',
-                          value: medicine.scheduleSummary,
-                          navy: navy,
-                          primary: primary,
-                          cardBg: cardBg,
-                          mutedColor: mutedColor,
-                        ),
-                        _DetailInfoCard(
-                          label: 'Instructions',
-                          value: medicine.notes.isEmpty
-                              ? 'No special instructions'
-                              : medicine.notes,
-                          navy: navy,
-                          primary: primary,
-                          cardBg: cardBg,
-                          mutedColor: mutedColor,
-                        ),
-                        _DetailInfoCard(
-                          label: 'Next dose',
-                          value: _nextDoseText(medicine),
-                          navy: navy,
-                          primary: primary,
-                          cardBg: cardBg,
-                          mutedColor: mutedColor,
-                          trailing: Icon(
-                            Icons.notifications_active_outlined,
-                            color: primary,
-                            size: 20,
-                          ),
-                          onTap: () => _openReminder(medicine),
-                        ),
-                        _DetailInfoCard(
-                          label: 'Last taken',
-                          value: medicine.lastTakenLabel ?? 'Not taken yet',
-                          navy: navy,
-                          primary: primary,
-                          cardBg: cardBg,
-                          mutedColor: mutedColor,
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => _openEdit(medicine),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: scheme.surface,
-                                  minimumSize: const Size.fromHeight(48),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                  side: BorderSide(color: primary, width: 1.6),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    'Edit',
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    softWrap: false,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    medicine.name,
                                     style: TextStyle(
-                                      color: primary,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: navy,
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    medicine.dose,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      color: navy,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Added ${Medicine.formatDate(medicine.addedAt)}',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: mutedColor,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () => _deleteMedicine(medicine),
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: scheme.surface,
-                                  minimumSize: const Size.fromHeight(48),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                  side: BorderSide(
-                                    color: emergencyRed,
-                                    width: 1.6,
-                                  ),
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    'Delete',
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: TextStyle(
-                                      color: emergencyRed,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            const MedicineStatusBadge(
+                              label: 'Active',
+                              backgroundColor: AppColors.green,
+                              textColor: AppColors.white,
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 14),
+                      ElevatedButton(
+                        onPressed: () => _speakDetails(medicine),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: onPrimary,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Text(
+                          'Hear medicine details',
+                          style: TextStyle(
+                            color: onPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _DetailInfoCard(
+                        label: 'Schedule',
+                        value: medicine.scheduleSummary,
+                        navy: navy,
+                        primary: primary,
+                        cardBg: cardBg,
+                        mutedColor: mutedColor,
+                      ),
+                      _DetailInfoCard(
+                        label: 'Instructions',
+                        value: medicine.notes.isEmpty
+                            ? 'No special instructions'
+                            : medicine.notes,
+                        navy: navy,
+                        primary: primary,
+                        cardBg: cardBg,
+                        mutedColor: mutedColor,
+                      ),
+                      _DetailInfoCard(
+                        label: 'Next dose',
+                        value: _nextDoseText(medicine),
+                        navy: navy,
+                        primary: primary,
+                        cardBg: cardBg,
+                        mutedColor: mutedColor,
+                        trailing: Icon(
+                          Icons.notifications_active_outlined,
+                          color: primary,
+                          size: 20,
+                        ),
+                        onTap: () => _openReminder(medicine),
+                      ),
+                      _DetailInfoCard(
+                        label: 'Last taken',
+                        value: medicine.lastTakenLabel ?? 'Not taken yet',
+                        navy: navy,
+                        primary: primary,
+                        cardBg: cardBg,
+                        mutedColor: mutedColor,
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _openEdit(medicine),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: scheme.surface,
+                                minimumSize: const Size.fromHeight(48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                                side: BorderSide(color: primary, width: 1.6),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Edit',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: primary,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _deleteMedicine(medicine),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: scheme.surface,
+                                minimumSize: const Size.fromHeight(48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                shape: const StadiumBorder(),
+                                side: BorderSide(
+                                  color: emergencyRed,
+                                  width: 1.6,
+                                ),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Delete',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    color: emergencyRed,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
+                );
+              },
+            ),
           ),
         ),
       ),

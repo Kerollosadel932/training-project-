@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../data/models/ocr_result.dart';
 import 'ocr_service.dart';
+import 'ocr_image_format.dart';
 
 OcrService createPlatformOcrService() => _WebOcrService();
 
@@ -20,19 +21,37 @@ class _WebOcrService implements OcrService {
     Uint8List imageBytes, {
     String languageCode = 'en',
   }) async {
+    if (imageBytes.isEmpty) {
+      return const OcrResult(
+        lines: [],
+        isSupported: true,
+        errorMessage: 'The selected image is empty. Choose another image.',
+      );
+    }
+    final String? mimeType = ocrImageMimeType(imageBytes);
+    if (mimeType == null) {
+      return const OcrResult(
+        lines: [],
+        isSupported: false,
+        errorMessage:
+            'This image format is not supported by Web OCR. Choose a JPEG, PNG, or WebP image.',
+      );
+    }
     if (!globalContext.has('Tesseract')) {
       return const OcrResult(
         lines: [],
         isSupported: false,
         errorMessage:
-            'Web OCR engine (Tesseract.js) is not loaded. Check your internet connection or use an Android device for offline ML Kit OCR.',
+            'Web OCR (Tesseract.js) has not loaded yet. Check your connection and retry. Native mobile OCR supports Latin text; Arabic-script OCR is unavailable in this build.',
+        isRetryable: true,
       );
     }
 
     try {
       final String dataUrl =
-          'data:image/jpeg;base64,${base64Encode(imageBytes)}';
-      final String tessLang = languageCode == 'ar' ? 'ara+eng' : 'eng';
+          'data:$mimeType;base64,${base64Encode(imageBytes)}';
+      final String tessLang =
+          languageCode.toLowerCase().startsWith('ar') ? 'ara+eng' : 'eng';
       final JSObject result =
           await _tesseractRecognize(dataUrl.toJS, tessLang.toJS).toDart;
       final JSObject? data = result['data'] as JSObject?;
@@ -45,11 +64,13 @@ class _WebOcrService implements OcrService {
           .toList();
 
       return OcrResult(lines: lines, isSupported: true);
-    } catch (e) {
-      return OcrResult(
-        lines: const [],
+    } catch (_) {
+      return const OcrResult(
+        lines: [],
         isSupported: true,
-        errorMessage: 'Web text recognition failed: $e',
+        errorMessage:
+            'Web text recognition failed. Check your connection and try again.',
+        isRetryable: true,
       );
     }
   }

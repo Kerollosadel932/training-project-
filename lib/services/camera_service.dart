@@ -5,26 +5,50 @@ import 'package:image_picker/image_picker.dart';
 enum CameraStatus {
   initializing,
   ready,
+  paused,
   permissionDenied,
   unavailable,
   error,
 }
 
+typedef CameraEnumerator = Future<List<CameraDescription>> Function();
+typedef CameraControllerFactory = CameraController Function(
+  CameraDescription description,
+  ResolutionPreset resolutionPreset, {
+  bool? enableAudio,
+});
+
 class CameraService extends ChangeNotifier {
-  CameraService({ImagePicker? imagePicker})
-      : _imagePicker = imagePicker ?? ImagePicker();
+  CameraService({
+    ImagePicker? imagePicker,
+    CameraEnumerator? cameraEnumerator,
+    CameraControllerFactory? cameraControllerFactory,
+  })  : _imagePicker = imagePicker ?? ImagePicker(),
+        _cameraEnumerator = cameraEnumerator ?? availableCameras,
+        _cameraControllerFactory = cameraControllerFactory ??
+            ((description, preset, {enableAudio = false}) => CameraController(
+                  description,
+                  preset,
+                  enableAudio: enableAudio ?? false,
+                ));
 
   final ImagePicker _imagePicker;
+  final CameraEnumerator _cameraEnumerator;
+  final CameraControllerFactory _cameraControllerFactory;
 
   CameraController? _controller;
   CameraStatus _status = CameraStatus.initializing;
   String? _statusMessage;
+  String? _lastOperationError;
   bool _flashOn = false;
   bool _isCapturing = false;
+  bool _disposed = false;
+  int _generation = 0;
 
   CameraController? get controller => _controller;
   CameraStatus get status => _status;
   String? get statusMessage => _statusMessage;
+  String? get lastOperationError => _lastOperationError;
   bool get flashOn => _flashOn;
   bool get isCapturing => _isCapturing;
   bool get isReady =>
@@ -33,18 +57,23 @@ class CameraService extends ChangeNotifier {
       _controller!.value.isInitialized;
 
   Future<void> initialize() async {
+    if (_disposed) return;
+    final int generation = ++_generation;
     _status = CameraStatus.initializing;
     _statusMessage = 'Initializing camera...';
-    notifyListeners();
+    _lastOperationError = null;
+    _notifyIfActive();
 
+    CameraController? nextController;
     try {
-      final List<CameraDescription> cameras = await availableCameras();
+      final List<CameraDescription> cameras = await _cameraEnumerator();
+      if (!_isCurrent(generation)) return;
       if (cameras.isEmpty) {
         _status = CameraStatus.unavailable;
         _statusMessage = kIsWeb
             ? 'No camera detected in this browser. You can still choose an image file.'
             : 'No camera found on this device.';
-        notifyListeners();
+        _notifyIfActive();
         return;
       }
 
@@ -53,35 +82,62 @@ class CameraService extends ChangeNotifier {
         orElse: () => cameras.first,
       );
 
-      final CameraController nextController = CameraController(
+      nextController = _cameraControllerFactory(
         selected,
         ResolutionPreset.medium,
         enableAudio: false,
       );
       await nextController.initialize();
-      await _controller?.dispose();
+      if (!_isCurrent(generation)) {
+        await nextController.dispose();
+        return;
+      }
+      final CameraController? previousController = _controller;
       _controller = nextController;
+      nextController = null;
+      await _disposeController(previousController);
       _flashOn = false;
       _status = CameraStatus.ready;
       _statusMessage = 'Camera ready';
     } on CameraException catch (e) {
+      await _disposeController(nextController);
+      if (!_isCurrent(generation)) return;
       final String code = e.code.toLowerCase();
-      if (code.contains('access') || code.contains('permission')) {
+      if (code.contains('access') ||
+          code.contains('permission') ||
+          code.contains('denied') ||
+          code.contains('restricted')) {
         _status = CameraStatus.permissionDenied;
         _statusMessage = kIsWeb
             ? 'Camera permission denied. Allow camera access in Chrome (localhost/HTTPS) or choose an image file.'
             : 'Camera permission denied. Please grant camera access in system settings.';
       } else {
         _status = CameraStatus.error;
-        _statusMessage = e.description ?? 'Unable to initialize camera (${e.code}).';
+        _statusMessage =
+            'Unable to start the camera. Retry or choose an image instead.';
       }
-    } catch (e) {
+    } catch (_) {
+      await _disposeController(nextController);
+      if (!_isCurrent(generation)) return;
       _status = CameraStatus.error;
       _statusMessage = kIsWeb
           ? 'Camera unavailable in this browser context (requires camera permission on HTTPS/localhost). You can choose an image file instead.'
-          : 'Camera unavailable: $e';
+          : 'Camera unavailable. Check camera permission or choose an image instead.';
     }
-    notifyListeners();
+    _notifyIfActive();
+  }
+
+  /// Releases the native camera while the app is not in the foreground.
+  Future<void> pause() async {
+    if (_disposed) return;
+    _generation++;
+    final CameraController? controller = _controller;
+    _controller = null;
+    _flashOn = false;
+    _status = CameraStatus.paused;
+    _statusMessage = 'Camera paused. Return to the app to restart it.';
+    _notifyIfActive();
+    await _disposeController(controller);
   }
 
   Future<bool> toggleFlash() async {
@@ -90,9 +146,12 @@ class CameraService extends ChangeNotifier {
       final FlashMode nextMode = _flashOn ? FlashMode.off : FlashMode.torch;
       await _controller!.setFlashMode(nextMode);
       _flashOn = !_flashOn;
-      notifyListeners();
+      _lastOperationError = null;
+      _notifyIfActive();
       return true;
     } catch (_) {
+      _lastOperationError = 'Flash is not supported on this camera.';
+      _notifyIfActive();
       return false;
     }
   }
@@ -100,19 +159,24 @@ class CameraService extends ChangeNotifier {
   Future<Uint8List?> capturePhoto() async {
     if (!isReady || _isCapturing) return null;
     _isCapturing = true;
-    notifyListeners();
+    _lastOperationError = null;
+    _notifyIfActive();
     try {
       final XFile file = await _controller!.takePicture();
       return await file.readAsBytes();
     } catch (_) {
+      _lastOperationError =
+          'The photo could not be captured. Please retry or choose an image.';
       return null;
     } finally {
       _isCapturing = false;
-      notifyListeners();
+      _notifyIfActive();
     }
   }
 
   Future<Uint8List?> pickImageFromDevice() async {
+    _lastOperationError = null;
+    _notifyIfActive();
     try {
       final XFile? file = await _imagePicker.pickImage(
         source: ImageSource.gallery,
@@ -122,13 +186,35 @@ class CameraService extends ChangeNotifier {
       if (file == null) return null;
       return await file.readAsBytes();
     } catch (_) {
+      _lastOperationError =
+          'The image could not be opened. Check photo access and try again.';
+      _notifyIfActive();
       return null;
+    }
+  }
+
+  bool _isCurrent(int generation) => !_disposed && generation == _generation;
+
+  void _notifyIfActive() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _disposeController(CameraController? controller) async {
+    if (controller == null) return;
+    try {
+      await controller.dispose();
+    } catch (_) {
+      // Cleanup errors should not replace the camera error shown to the user.
     }
   }
 
   @override
   void dispose() {
-    _controller?.dispose();
+    _disposed = true;
+    _generation++;
+    final CameraController? controller = _controller;
+    _controller = null;
+    if (controller != null) _disposeController(controller);
     super.dispose();
   }
 }

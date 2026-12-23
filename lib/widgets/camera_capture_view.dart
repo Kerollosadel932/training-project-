@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ class CameraCaptureView extends StatefulWidget {
     required this.onImageCaptured,
     this.showDashedFrame = false,
     this.bottomNavigationBar,
+    this.cameraServiceFactory,
   });
 
   final String title;
@@ -30,42 +32,76 @@ class CameraCaptureView extends StatefulWidget {
   final ValueChanged<Uint8List> onImageCaptured;
   final bool showDashedFrame;
   final Widget? bottomNavigationBar;
+  final CameraService Function()? cameraServiceFactory;
 
   @override
   State<CameraCaptureView> createState() => _CameraCaptureViewState();
 }
 
-class _CameraCaptureViewState extends State<CameraCaptureView> {
+class _CameraCaptureViewState extends State<CameraCaptureView>
+    with WidgetsBindingObserver {
   late final CameraService _cameraService;
+  Future<void> _lifecycleWork = Future<void>.value();
+  bool _cameraPaused = false;
+  bool _resumeCamera = false;
 
   @override
   void initState() {
     super.initState();
-    _cameraService = CameraService()..initialize();
+    WidgetsBinding.instance.addObserver(this);
+    _cameraService = (widget.cameraServiceFactory?.call() ?? CameraService())
+      ..initialize();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (!_cameraPaused) return;
+      _cameraPaused = false;
+      final bool shouldResume = _resumeCamera;
+      _resumeCamera = false;
+      if (shouldResume) {
+        _lifecycleWork = _lifecycleWork.then((_) async {
+          if (mounted) await _cameraService.initialize();
+        });
+      }
+      return;
+    }
+
+    if (_cameraPaused) return;
+    _cameraPaused = true;
+    _resumeCamera = _cameraService.status == CameraStatus.ready ||
+        _cameraService.status == CameraStatus.initializing;
+    _lifecycleWork = _lifecycleWork.then((_) async {
+      if (mounted) await _cameraService.pause();
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cameraService.dispose();
     super.dispose();
   }
 
   Future<void> _handleCapture() async {
     Uint8List? bytes;
-    if (_cameraService.isReady) {
+    final bool captureFromCamera = _cameraService.isReady;
+    if (captureFromCamera) {
       bytes = await _cameraService.capturePhoto();
     } else {
       bytes = await _cameraService.pickImageFromDevice();
     }
     if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('No image was captured. Please try again.'),
-          ),
-        );
+      _showOperationError(
+        _cameraService.lastOperationError ??
+            (bytes != null
+                ? 'The selected image is empty. Choose another image.'
+                : captureFromCamera
+                    ? 'No image was captured. Please try again.'
+                    : null),
+      );
       return;
     }
     widget.onImageCaptured(bytes);
@@ -73,20 +109,30 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
 
   Future<void> _handlePickImage() async {
     final Uint8List? bytes = await _cameraService.pickImageFromDevice();
-    if (!mounted || bytes == null || bytes.isEmpty) return;
+    if (!mounted) return;
+    if (bytes == null || bytes.isEmpty) {
+      _showOperationError(
+        _cameraService.lastOperationError ??
+            (bytes != null
+                ? 'The selected image is empty. Choose another image.'
+                : null),
+      );
+      return;
+    }
     widget.onImageCaptured(bytes);
+  }
+
+  void _showOperationError(String? message) {
+    if (!mounted || message == null || message.isEmpty) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _handleFlashToggle() async {
     final bool ok = await _cameraService.toggleFlash();
     if (!mounted || ok) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Flash is not supported on this camera.'),
-        ),
-      );
+    _showOperationError(_cameraService.lastOperationError);
   }
 
   @override
@@ -240,14 +286,16 @@ class _CameraCaptureViewState extends State<CameraCaptureView> {
         color = scheme.primary;
       case CameraStatus.permissionDenied:
       case CameraStatus.unavailable:
+      case CameraStatus.paused:
       case CameraStatus.error:
         icon = Icons.info;
         color = scheme.error;
     }
 
     return Row(
-      mainAxisAlignment:
-          widget.showDashedFrame ? MainAxisAlignment.center : MainAxisAlignment.start,
+      mainAxisAlignment: widget.showDashedFrame
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         Icon(icon, color: color, size: 24),
         const SizedBox(width: 8),

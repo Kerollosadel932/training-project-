@@ -33,13 +33,17 @@ class CameraViewport extends StatelessWidget {
           children: [
             _buildPreviewBody(context),
             if (showDashedFrame)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(26, 26, 26, 56),
-                child: CustomPaint(painter: _DashedRectPainter()),
+              IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(26, 26, 26, 56),
+                  child: CustomPaint(painter: _DashedRectPainter()),
+                ),
               ),
-            const Padding(
-              padding: EdgeInsets.all(14),
-              child: CustomPaint(painter: _CornerBracketsPainter()),
+            const IgnorePointer(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: CustomPaint(painter: _CornerBracketsPainter()),
+              ),
             ),
             Align(
               alignment: Alignment.bottomCenter,

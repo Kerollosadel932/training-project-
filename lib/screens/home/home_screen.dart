@@ -28,22 +28,61 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _documentCount;
   bool _speakingWelcome = false;
   bool _loadedContext = false;
+  String? _documentsUid;
+  StreamSubscription<AuthUser?>? _documentsAuthSubscription;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_loadedContext) {
       _loadedContext = true;
+      _documentsAuthSubscription =
+          AppScope.of(context).auth.authStateChanges.listen(_onAuthChanged);
       unawaited(_refreshContext());
     }
   }
 
+  Future<void> _onAuthChanged(AuthUser? user) async {
+    final String? uid = user?.id;
+    if (uid == _documentsUid) return;
+    _documentsUid = uid;
+    final AppServices services = AppScope.of(context);
+    if (mounted) {
+      setState(() {
+        _firstName = null;
+        _documentCount = null;
+      });
+    }
+    try {
+      if (uid == null) {
+        await services.documentRepository.clearUser();
+      } else {
+        await services.documentRepository.bindUser(uid);
+      }
+      if (mounted && uid != null) await _refreshContext();
+    } catch (_) {
+      // Keep the cleared state if account-scoped documents cannot be loaded.
+    }
+  }
+
+  @override
+  void dispose() {
+    _documentsAuthSubscription?.cancel();
+    super.dispose();
+  }
+
   Future<void> _refreshContext() async {
     final AppServices services = AppScope.of(context);
-    final List<Object?> results = await Future.wait<Object?>([
-      services.auth.getCurrentUser(),
-      services.documentRepository.getDocuments(),
-    ]);
+    late final List<Object?> results;
+    try {
+      results = await Future.wait<Object?>([
+        services.auth.getCurrentUser(),
+        services.documentRepository.getDocuments(),
+      ]);
+    } catch (_) {
+      if (mounted) setState(() => _documentCount = null);
+      return;
+    }
     if (!mounted) return;
     final AuthUser? user = results[0] as AuthUser?;
     final List<ScannedDocument> docs = results[1] as List<ScannedDocument>;
@@ -129,6 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _speakingWelcome = false;
     unawaited(services.tts.stop());
     await services.auth.logout();
+    await services.clearUser();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(
       context,
@@ -146,6 +186,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _medicineSubtitle(AppServices services) {
+    if (!services.medicineRepository.isReady) {
+      return AppStrings.medicineOrganizerFallbackSubtitle;
+    }
     final List<Medicine> all = services.medicineRepository.getAll();
     if (all.isEmpty) {
       return AppStrings.medicineOrganizerFallbackSubtitle;
@@ -158,6 +201,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _audioSubtitle(AppServices services) {
+    if (!services.audioLibraryRepository.isReady) {
+      return AppStrings.audioLibraryFallbackSubtitle;
+    }
     final AudioBook? recent = services.audioLibraryRepository.getRecentlyPlayed();
     if (recent == null) {
       return AppStrings.audioLibraryFallbackSubtitle;
@@ -210,7 +256,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maxWidth),
                 child: ListenableBuilder(
-                  listenable: services.audioLibraryRepository,
+                  listenable: Listenable.merge([
+                    services.audioLibraryRepository,
+                    services.medicineRepository,
+                  ]),
                   builder: (context, _) {
                     final Widget describeCard = _HeroVisionCard(
                       title: AppStrings.describeScene,
@@ -303,6 +352,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       titleColor: navy,
                       subtitleColor: mutedColor,
                       onTap: () => _openRoute(AppRoutes.audioLibrary),
+                    );
+
+                    final Widget placesCard = _DailyToolCard(
+                      title: AppStrings.placesTitle,
+                      subtitle: AppStrings.placesSubtitle,
+                      icon: Icons.place_outlined,
+                      badgeBg: highContrast
+                          ? primaryFill
+                          : (isDark
+                              ? AppColors.darkElevated
+                              : const Color(0xFFE4ECFF)),
+                      badgeFg: highContrast
+                          ? onPrimaryFill
+                          : (isDark ? AppColors.lightBlue : AppColors.blue),
+                      cardBg: scheme.surfaceContainer,
+                      borderColor: interactiveBorder,
+                      focusColor: focusRingColor,
+                      borderWidth: cardBorderWidth,
+                      titleColor: navy,
+                      subtitleColor: mutedColor,
+                      onTap: () => _openRoute(AppRoutes.places),
                     );
 
                     final Widget emergencyCard = _EmergencyCard(
@@ -424,16 +494,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                       children: [
                                         Expanded(child: audioCard),
                                         const SizedBox(width: 12),
-                                        Expanded(child: emergencyCard),
+                                        Expanded(child: placesCard),
                                       ],
                                     ),
                                   ),
+                                  const SizedBox(height: 12),
+                                  emergencyCard,
                                 ] else ...[
                                   docCard,
                                   const SizedBox(height: 10),
                                   medCard,
                                   const SizedBox(height: 10),
                                   audioCard,
+                                  const SizedBox(height: 10),
+                                  placesCard,
                                   const SizedBox(height: 14),
                                   emergencyCard,
                                 ],

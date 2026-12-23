@@ -88,8 +88,6 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
   @override
   Widget build(BuildContext context) {
     final AppServices services = AppScope.of(context);
-    final List<Medicine> medicines = services.medicineRepository.getAll();
-    final Medicine? nextDose = services.medicineRepository.getNextDose();
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final Color navy = scheme.onSurface;
@@ -104,142 +102,176 @@ class _MedicineOrganizerScreenState extends State<MedicineOrganizerScreen> {
           child: ConstrainedBox(
             constraints:
                 const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: PillBackButton(),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Medicine Organizer',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: navy,
+            child: ListenableBuilder(
+              listenable: services.medicineRepository,
+              builder: (context, _) {
+                if (!services.medicineRepository.isReady) {
+                  final String? error = services.medicineRepository.lastError;
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: error == null
+                          ? const CircularProgressIndicator()
+                          : Text(
+                              'Medicine data could not be loaded. Please sign in again or try later.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: scheme.error),
+                            ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatTodayHeader(DateTime.now()),
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: mutedColor,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  _buildNextDoseCard(
-                    nextDose,
-                    isDark ? AppColors.darkPrimaryContainer : primary,
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: () => _speakSchedule(medicines),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: scheme.surface,
-                      foregroundColor: navy,
-                      minimumSize: const Size.fromHeight(48),
-                      shape: const StadiumBorder(),
-                      side: BorderSide(color: navy, width: 1.6),
-                    ),
-                    child: Text(
-                      "Hear today's schedule",
-                      style: TextStyle(
-                        color: navy,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                  );
+                }
+                final List<Medicine> medicines =
+                    services.medicineRepository.getAll();
+                final Medicine? nextDose =
+                    services.medicineRepository.getNextDose();
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: PillBackButton(),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    "Today's medicines",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: navy,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (medicines.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainer,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: scheme.outlineVariant),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Medicine Organizer',
+                        style: TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          color: navy,
+                        ),
                       ),
-                      child: Text(
-                        'No medicines added yet. Tap + Add Medicine below to create your schedule.',
+                      const SizedBox(height: 2),
+                      Text(
+                        _formatTodayHeader(DateTime.now()),
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: mutedColor,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildNextDoseCard(
+                        nextDose,
+                        isDark ? AppColors.darkPrimaryContainer : primary,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: () => _speakSchedule(medicines),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: scheme.surface,
+                          foregroundColor: navy,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: const StadiumBorder(),
+                          side: BorderSide(color: navy, width: 1.6),
+                        ),
+                        child: Text(
+                          "Hear today's schedule",
+                          style: TextStyle(
+                            color: navy,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        "Today's medicines",
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: navy,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (medicines.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainer,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            'No medicines added yet. Tap + Add Medicine below to create your schedule.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: mutedColor, fontSize: 14),
+                          ),
+                        )
+                      else
+                        ...medicines.map(
+                          (medicine) => _MedicineRowCard(
+                            medicine: medicine,
+                            navy: navy,
+                            cardBg: cardBg,
+                            mutedColor: mutedColor,
+                            onTap: () => _openDetails(medicine),
+                          ),
+                        ),
+                      if (services.medicineRepository.lastError != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Your last medicine change could not be saved. Please retry.',
+                            style: TextStyle(color: scheme.error),
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      ElevatedButton.icon(
+                        onPressed: _openAddMedicine,
+                        icon: const Icon(Icons.add, color: AppColors.navy),
+                        label: const Text(
+                          'Add Medicine',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.yellow,
+                          foregroundColor: AppColors.navy,
+                          minimumSize: const Size.fromHeight(54),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Tap a medicine to see its details',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: mutedColor, fontSize: 14),
+                        style: TextStyle(
+                          color: mutedColor,
+                          fontSize: 13,
+                        ),
                       ),
-                    )
-                  else
-                    ...medicines.map(
-                      (medicine) => _MedicineRowCard(
-                        medicine: medicine,
-                        navy: navy,
-                        cardBg: cardBg,
-                        mutedColor: mutedColor,
-                        onTap: () => _openDetails(medicine),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.darkSoftYellow
+                              : AppColors.softYellow,
+                          borderRadius: BorderRadius.circular(14),
+                          border:
+                              Border.all(color: AppColors.yellow, width: 1.5),
+                        ),
+                        child: Text(
+                          'Reminders only appear inside GuidePath while you have it open. The app does not send phone notifications or alarms in the background. Do not rely on this app alone for your medicines. Ask your doctor or pharmacist.',
+                          style: TextStyle(
+                            color: navy,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                        ),
                       ),
-                    ),
-                  const SizedBox(height: 6),
-                  ElevatedButton.icon(
-                    onPressed: _openAddMedicine,
-                    icon: const Icon(Icons.add, color: AppColors.navy),
-                    label: const Text(
-                      'Add Medicine',
-                      style: TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.yellow,
-                      foregroundColor: AppColors.navy,
-                      minimumSize: const Size.fromHeight(54),
-                      shape: const StadiumBorder(),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Tap a medicine to see its details',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: mutedColor,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSoftYellow
-                          : AppColors.softYellow,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.yellow, width: 1.5),
-                    ),
-                    child: Text(
-                      'Reminders can fail. Do not rely on this app alone for your medicines. Ask your doctor or pharmacist.',
-                      style: TextStyle(
-                        color: navy,
-                        fontSize: 13,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),

@@ -59,15 +59,28 @@ class _TextResultScreenState extends State<TextResultScreen> {
     setState(() => _loading = true);
     final AppServices services = AppScope.of(context);
     final String lang = services.settings?.lang ?? 'en';
-    final OcrResult res =
-        await services.ocr.recognizeText(bytes, languageCode: lang);
+    OcrResult res;
+    try {
+      res = await services.ocr.recognizeText(bytes, languageCode: lang);
+    } catch (_) {
+      res = const OcrResult(
+        lines: [],
+        isSupported: true,
+        errorMessage: 'Text recognition failed. Please try again.',
+        isRetryable: true,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _ocrResult = res;
     });
     if (res.hasText) {
-      await services.tts.speakLines(res.lines);
+      try {
+        await services.tts.speakLines(res.lines);
+      } catch (_) {
+        // Keep the recognized text visible even if the speech plugin fails.
+      }
     }
   }
 
@@ -203,7 +216,8 @@ class _TextResultScreenState extends State<TextResultScreen> {
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
-                                    side: BorderSide(color: primary, width: 1.5),
+                                    side:
+                                        BorderSide(color: primary, width: 1.5),
                                   ),
                                 ),
                               ),
@@ -324,8 +338,8 @@ class _TextResultScreenState extends State<TextResultScreen> {
     ColorScheme scheme,
     bool isDark,
   ) {
-    final bool hasError =
-        !_loading && (_ocrResult?.errorMessage != null || !(_ocrResult?.hasText ?? false));
+    final bool hasError = !_loading &&
+        (_ocrResult?.errorMessage != null || !(_ocrResult?.hasText ?? false));
     final Color green = isDark ? AppColors.darkGreen : AppColors.green;
     final Color bg = hasError
         ? (isDark ? AppColors.darkSoftYellow : AppColors.softYellow)
@@ -417,12 +431,31 @@ class _TextResultScreenState extends State<TextResultScreen> {
               ),
             )
           : !(_ocrResult?.hasText ?? false)
-              ? Center(
-                  child: Text(
-                    _ocrResult?.errorMessage ??
-                        'No readable text was found in this image. Try holding steady in brighter light.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, color: navy, height: 1.4),
+              ? SingleChildScrollView(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _ocrResult?.errorMessage ??
+                              'No readable text was found in this image. Try holding steady in brighter light.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: navy,
+                            height: 1.4,
+                          ),
+                        ),
+                        if (_ocrResult?.isRetryable ?? false) ...[
+                          const SizedBox(height: 12),
+                          TextButton.icon(
+                            onPressed: _loading ? null : _runOcr,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Retry recognition'),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 )
               : ValueListenableBuilder<int>(

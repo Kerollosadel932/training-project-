@@ -20,6 +20,17 @@ class AppStrings {
   static const String accountCreated = 'Account created, please login';
   static const String nearbyPlaces = 'Nearby places';
   static const String noPlaces = 'No places found';
+  static const String placesTitle = 'Nearby Places';
+  static const String placesSubtitle = 'Find pharmacies, food & transport';
+  static const String placesSafetyNotice =
+      'Place data comes from OpenStreetMap and may be incomplete or out of date. Do not rely on it for safety, navigation or crossing roads.';
+  static const String placesLocating = 'Finding your location...';
+  static const String placesLoading = 'Searching for places nearby...';
+  static const String placesRetry = 'Try again';
+  static const String placesOpenSettings = 'Open settings';
+  static const String placesDirections = 'Walking directions';
+  static const String placesNoMapsApp =
+      'Could not open a maps app or browser for directions.';
   static const String loadError = 'Something went wrong';
   static const String back = 'Back';
   static const String home = 'Home';
@@ -47,14 +58,16 @@ class AppStrings {
   static const String documentManagerSubtitle = 'Scan & organize printed pages';
   static const String medicineOrganizer = 'Medicine Organizer';
   static const String medicineOrganizerFallbackSubtitle =
-      'Track doses & daily reminders';
+      'Track doses & in-app reminders';
   static const String audioLibrary = 'Audio Library';
+  static const String audioSampleNotice =
+      'Sample library: these are short bundled text samples read aloud by your device\'s text-to-speech voice, not recorded audiobooks.';
   static const String audioLibraryFallbackSubtitle =
       'Browse & listen to audiobooks';
   static const String homeSafetyNotice =
       'SightPath can make mistakes. Do not rely on it for safety, navigation or crossing roads.';
   static const String welcomeSpokenMessage =
-      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Document Manager, Medicine Organizer, Audio Library, Emergency Assistance, Settings, or Help.';
+      'Welcome to SightPath. Ready. Choose an action: Describe Scene, Read Text, Document Manager, Medicine Organizer, Audio Library, Nearby Places, Emergency Assistance, Settings, or Help.';
 
   // S2/S3/S4
   static const String flashOff = 'Flash Off';
