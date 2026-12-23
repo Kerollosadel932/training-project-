@@ -28,25 +28,87 @@ class _HomeScreenState extends State<HomeScreen> {
   int? _documentCount;
   bool _speakingWelcome = false;
   bool _loadedContext = false;
+  String? _documentsUid;
+  StreamSubscription<AuthUser?>? _documentsAuthSubscription;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_loadedContext) {
       _loadedContext = true;
+      final AppServices services = AppScope.of(context);
+      _documentsAuthSubscription =
+          services.auth.authStateChanges.listen(_onAuthChanged);
       unawaited(_refreshContext());
+      if (!services.launchAnnouncementSpoken) {
+        services.launchAnnouncementSpoken = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_speakLaunchAnnouncement());
+        });
+      }
     }
+  }
+
+  Future<void> _speakLaunchAnnouncement() async {
+    final TtsService tts = AppScope.of(context).tts;
+    setState(() => _speakingWelcome = true);
+    try {
+      await tts.speak(
+        '${AppStrings.welcomeSpokenMessage} ${AppStrings.homeSafetyNotice}',
+      );
+    } catch (_) {
+      // Keep Home usable even if TTS is unavailable.
+    } finally {
+      if (mounted) setState(() => _speakingWelcome = false);
+    }
+  }
+
+  Future<void> _onAuthChanged(AuthUser? user) async {
+    final String? uid = user?.id;
+    if (uid == _documentsUid) return;
+    _documentsUid = uid;
+    final AppServices services = AppScope.of(context);
+    if (mounted) {
+      setState(() {
+        _firstName = null;
+        _documentCount = null;
+      });
+    }
+    try {
+      if (uid == null) {
+        await services.documentRepository.clearUser();
+      } else {
+        await services.documentRepository.bindUser(uid);
+      }
+      if (mounted && uid != null) await _refreshContext();
+    } catch (_) {
+      // Keep the cleared state if account-scoped documents cannot be loaded.
+    }
+  }
+
+  @override
+  void dispose() {
+    _documentsAuthSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _refreshContext() async {
     final AppServices services = AppScope.of(context);
-    final List<Object?> results = await Future.wait<Object?>([
-      services.auth.getCurrentUser(),
-      services.documentRepository.getDocuments(),
-    ]);
+    AuthUser? user;
+    List<ScannedDocument> docs = const [];
+    try {
+      user = await services.auth.getCurrentUser();
+    } catch (_) {
+      user = null;
+    }
+    if (user != null) {
+      try {
+        docs = await services.documentRepository.getDocuments();
+      } catch (_) {
+        docs = const [];
+      }
+    }
     if (!mounted) return;
-    final AuthUser? user = results[0] as AuthUser?;
-    final List<ScannedDocument> docs = results[1] as List<ScannedDocument>;
     final String rawName = user?.name.trim() ?? '';
     final String? parsedFirst =
         rawName.isEmpty ? null : rawName.split(RegExp(r'\s+')).first;
@@ -56,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
               parsedFirst.toLowerCase() != 'user')
           ? parsedFirst
           : null;
-      _documentCount = docs.length;
+      _documentCount = user != null ? docs.length : null;
     });
   }
 
@@ -129,7 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _speakingWelcome = false;
     unawaited(services.tts.stop());
     await services.auth.logout();
+    await services.clearUser();
     if (!mounted) return;
+    setState(() {
+      _firstName = null;
+      _documentCount = null;
+    });
     Navigator.pushNamedAndRemoveUntil(
       context,
       AppRoutes.auth,
@@ -146,6 +213,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _medicineSubtitle(AppServices services) {
+    if (!services.medicineRepository.isReady) {
+      return AppStrings.medicineOrganizerFallbackSubtitle;
+    }
     final List<Medicine> all = services.medicineRepository.getAll();
     if (all.isEmpty) {
       return AppStrings.medicineOrganizerFallbackSubtitle;
@@ -158,7 +228,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _audioSubtitle(AppServices services) {
-    final AudioBook? recent = services.audioLibraryRepository.getRecentlyPlayed();
+    if (!services.audioLibraryRepository.isReady) {
+      return AppStrings.audioLibraryFallbackSubtitle;
+    }
+    final AudioBook? recent =
+        services.audioLibraryRepository.getRecentlyPlayed();
     if (recent == null) {
       return AppStrings.audioLibraryFallbackSubtitle;
     }
@@ -183,8 +257,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final Color readTextFill = highContrast
         ? (isDark ? const Color(0xFF005A63) : const Color(0xFF005058))
         : AppColors.teal;
-    final Color interactiveBorder =
-        highContrast ? scheme.outline : (isDark ? AppColors.darkOutline : scheme.outline);
+    final Color interactiveBorder = highContrast
+        ? scheme.outline
+        : (isDark ? AppColors.darkOutline : scheme.outline);
     final double cardBorderWidth = highContrast ? 2.0 : 1.5;
     final Color focusRingColor = highContrast ? navy : scheme.primary;
     final Color emergencyColor = isDark ? AppColors.darkRed : AppColors.red;
@@ -203,14 +278,16 @@ class _HomeScreenState extends State<HomeScreen> {
             final double wideThreshold =
                 textScale > 1.3 ? 960 : (textScale > 1.1 ? 720 : 600);
             final bool isWide = constraints.maxWidth >= wideThreshold;
-            final double maxWidth =
-                isWide ? 760 : AppDimens.maxContentWidth;
+            final double maxWidth = isWide ? 760 : AppDimens.maxContentWidth;
 
             return Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maxWidth),
                 child: ListenableBuilder(
-                  listenable: services.audioLibraryRepository,
+                  listenable: Listenable.merge([
+                    services.audioLibraryRepository,
+                    services.medicineRepository,
+                  ]),
                   builder: (context, _) {
                     final Widget describeCard = _HeroVisionCard(
                       title: AppStrings.describeScene,
@@ -303,6 +380,27 @@ class _HomeScreenState extends State<HomeScreen> {
                       titleColor: navy,
                       subtitleColor: mutedColor,
                       onTap: () => _openRoute(AppRoutes.audioLibrary),
+                    );
+
+                    final Widget placesCard = _DailyToolCard(
+                      title: AppStrings.placesTitle,
+                      subtitle: AppStrings.placesSubtitle,
+                      icon: Icons.place_outlined,
+                      badgeBg: highContrast
+                          ? primaryFill
+                          : (isDark
+                              ? AppColors.darkElevated
+                              : const Color(0xFFE4ECFF)),
+                      badgeFg: highContrast
+                          ? onPrimaryFill
+                          : (isDark ? AppColors.lightBlue : AppColors.blue),
+                      cardBg: scheme.surfaceContainer,
+                      borderColor: interactiveBorder,
+                      focusColor: focusRingColor,
+                      borderWidth: cardBorderWidth,
+                      titleColor: navy,
+                      subtitleColor: mutedColor,
+                      onTap: () => _openRoute(AppRoutes.places),
                     );
 
                     final Widget emergencyCard = _EmergencyCard(
@@ -424,16 +522,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                       children: [
                                         Expanded(child: audioCard),
                                         const SizedBox(width: 12),
-                                        Expanded(child: emergencyCard),
+                                        Expanded(child: placesCard),
                                       ],
                                     ),
                                   ),
+                                  const SizedBox(height: 12),
+                                  emergencyCard,
                                 ] else ...[
                                   docCard,
                                   const SizedBox(height: 10),
                                   medCard,
                                   const SizedBox(height: 10),
                                   audioCard,
+                                  const SizedBox(height: 10),
+                                  placesCard,
                                   const SizedBox(height: 14),
                                   emergencyCard,
                                 ],
@@ -682,7 +784,7 @@ class _HomeHeader extends StatelessWidget {
         IconButton(
           tooltip: AppStrings.logout,
           onPressed: onLogoutTap,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          constraints: const BoxConstraints.tightFor(width: 56, height: 56),
           style: ButtonStyle(
             backgroundColor: WidgetStatePropertyAll<Color>(utilityBg),
             foregroundColor: WidgetStatePropertyAll<Color>(titleColor),
@@ -701,7 +803,7 @@ class _HomeHeader extends StatelessWidget {
               );
             }),
           ),
-          icon: const Icon(Icons.logout_rounded, size: 22),
+          icon: const Icon(Icons.logout_rounded, size: 24),
         ),
       ],
     );
@@ -1224,7 +1326,7 @@ class _UtilityActionButton extends StatelessWidget {
         backgroundColor: WidgetStatePropertyAll<Color>(backgroundColor),
         foregroundColor: WidgetStatePropertyAll<Color>(foregroundColor),
         minimumSize: WidgetStatePropertyAll<Size>(
-          expandWidth ? const Size.fromHeight(52) : const Size(48, 48),
+          expandWidth ? const Size.fromHeight(56) : const Size(56, 56),
         ),
         padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
           EdgeInsets.symmetric(horizontal: 14, vertical: 12),

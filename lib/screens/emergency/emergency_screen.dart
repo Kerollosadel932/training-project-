@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 
 import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
+import '../../data/models/auth_user.dart';
 import '../../data/models/emergency_contact.dart';
 import '../../data/models/emergency_info.dart';
 import '../../services/emergency_service.dart';
@@ -21,6 +25,9 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   List<EmergencyContact> _contacts = [];
   EmergencyInfo _info = const EmergencyInfo();
   bool _loading = true;
+  String? _dataError;
+  StreamSubscription<AuthUser?>? _authSubscription;
+  String? _screenUid;
   bool _showSosConfirm = false;
   bool _sendingSos = false;
   String? _sosStatusMessage;
@@ -29,21 +36,74 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadData());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final AppServices services = AppScope.of(context);
+      _authSubscription = services.auth.authStateChanges.listen(_onAuthChanged);
+      _loadData();
+    });
+  }
+
+  Future<void> _onAuthChanged(AuthUser? user) async {
+    final String? uid = user?.id;
+    if (uid == _screenUid) return;
+    _screenUid = uid;
+    final AppServices services = AppScope.of(context);
+    setState(() {
+      _contacts = [];
+      _info = const EmergencyInfo();
+      _dataError = null;
+      _loading = true;
+    });
+    if (uid == null) {
+      await services.emergencyRepository.clearUser();
+    } else {
+      await services.emergencyRepository.bindUser(uid);
+    }
+    if (mounted && uid != null) await _loadData();
+    if (mounted && uid == null) setState(() => _loading = false);
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
     final AppServices services = AppScope.of(context);
-    final List<EmergencyContact> contacts =
-        await services.emergencyRepository.getContacts();
-    final EmergencyInfo info =
-        await services.emergencyRepository.getEmergencyInfo();
+    try {
+      final List<EmergencyContact> contacts =
+          await services.emergencyRepository.getContacts();
+      final EmergencyInfo info =
+          await services.emergencyRepository.getEmergencyInfo();
+      if (!mounted) return;
+      setState(() {
+        _contacts = contacts;
+        _info = info;
+        _dataError = null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _contacts = [];
+        _info = const EmergencyInfo();
+        _dataError = error is StateError
+            ? error.message.toString()
+            : 'Emergency data could not be loaded. Please try again.';
+        _loading = false;
+      });
+    }
+  }
+
+  void _showSaveError(Object error) {
     if (!mounted) return;
-    setState(() {
-      _contacts = contacts;
-      _info = info;
-      _loading = false;
-    });
+    final String message = error is StateError
+        ? error.message.toString()
+        : 'Emergency data could not be saved. Please try again.';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _confirmSos() async {
@@ -52,7 +112,8 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       _sosStatusMessage = null;
     });
     final AppServices services = AppScope.of(context);
-    final SosDispatchResult result = await services.emergencyService.sendSosAlert(
+    final SosDispatchResult result =
+        await services.emergencyService.sendSosAlert(
       contacts: _contacts,
       info: _info,
     );
@@ -79,7 +140,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       final int idx = next.indexWhere((c) => c.id == existing.id);
       if (idx != -1) next[idx] = saved;
     }
-    await AppScope.of(context).emergencyRepository.saveContacts(next);
+    try {
+      await AppScope.of(context).emergencyRepository.saveContact(saved);
+    } catch (error) {
+      _showSaveError(error);
+      return;
+    }
     if (!mounted) return;
     setState(() => _contacts = next);
   }
@@ -112,7 +178,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
     if (confirmed != true || !mounted) return;
     final List<EmergencyContact> next =
         _contacts.where((c) => c.id != contact.id).toList();
-    await AppScope.of(context).emergencyRepository.saveContacts(next);
+    try {
+      await AppScope.of(context).emergencyRepository.deleteContact(contact.id);
+    } catch (error) {
+      _showSaveError(error);
+      return;
+    }
     if (!mounted) return;
     setState(() => _contacts = next);
   }
@@ -123,7 +194,12 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
       builder: (_) => _EmergencyInfoDialog(initialInfo: _info),
     );
     if (updated == null || !mounted) return;
-    await AppScope.of(context).emergencyRepository.saveEmergencyInfo(updated);
+    try {
+      await AppScope.of(context).emergencyRepository.saveEmergencyInfo(updated);
+    } catch (error) {
+      _showSaveError(error);
+      return;
+    }
     if (!mounted) return;
     setState(() => _info = updated);
   }
@@ -154,6 +230,17 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (_dataError != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                _dataError!,
+                                style: TextStyle(color: scheme.error),
+                              ),
+                            ),
+                          ),
                         const Align(
                           alignment: Alignment.centerLeft,
                           child: PillBackButton(),
@@ -625,6 +712,7 @@ class _ContactDialogState extends State<_ContactDialog> {
           children: [
             TextFormField(
               controller: _nameCtrl,
+              inputFormatters: [LengthLimitingTextInputFormatter(120)],
               decoration: const InputDecoration(
                 labelText: 'Contact name',
                 contentPadding:
@@ -635,6 +723,7 @@ class _ContactDialogState extends State<_ContactDialog> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _phoneCtrl,
+              inputFormatters: [LengthLimitingTextInputFormatter(30)],
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'Phone number',
@@ -717,6 +806,7 @@ class _EmergencyInfoDialogState extends State<_EmergencyInfoDialog> {
             children: [
               TextFormField(
                 controller: _nameCtrl,
+                inputFormatters: [LengthLimitingTextInputFormatter(120)],
                 decoration: const InputDecoration(
                   labelText: 'Full name',
                   contentPadding:
@@ -726,18 +816,21 @@ class _EmergencyInfoDialogState extends State<_EmergencyInfoDialog> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _phoneCtrl,
+                inputFormatters: [LengthLimitingTextInputFormatter(30)],
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Your phone',
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? null : Validators.phone(v),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? null
+                    : Validators.phone(v),
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _bloodCtrl,
+                inputFormatters: [LengthLimitingTextInputFormatter(16)],
                 decoration: const InputDecoration(
                   labelText: 'Blood type (e.g. O+)',
                   contentPadding:
@@ -747,6 +840,7 @@ class _EmergencyInfoDialogState extends State<_EmergencyInfoDialog> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _allergyCtrl,
+                inputFormatters: [LengthLimitingTextInputFormatter(300)],
                 decoration: const InputDecoration(
                   labelText: 'Allergies',
                   contentPadding:
@@ -756,6 +850,7 @@ class _EmergencyInfoDialogState extends State<_EmergencyInfoDialog> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _noteCtrl,
+                inputFormatters: [LengthLimitingTextInputFormatter(500)],
                 maxLines: 2,
                 decoration: const InputDecoration(
                   labelText: 'Emergency note',

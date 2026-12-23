@@ -40,13 +40,17 @@ class AppTheme {
       brightness: brightness,
       primary: isLight
           ? (highContrast ? AppColors.highContrastBlue : AppColors.blue)
-          : (highContrast ? AppColors.darkHighContrastBlue : AppColors.lightBlue),
+          : (highContrast
+              ? AppColors.darkHighContrastBlue
+              : AppColors.lightBlue),
       onPrimary: isLight
           ? AppColors.white
           : (highContrast ? AppColors.black : AppColors.darkSurface),
       primaryContainer: isLight
           ? (highContrast ? AppColors.highContrastBlue : AppColors.blue)
-          : (highContrast ? AppColors.highContrastBlue : AppColors.darkPrimaryContainer),
+          : (highContrast
+              ? AppColors.highContrastBlue
+              : AppColors.darkPrimaryContainer),
       onPrimaryContainer: AppColors.white,
       secondary: AppColors.yellow,
       onSecondary: isLight
@@ -61,10 +65,14 @@ class AppTheme {
           : (highContrast ? AppColors.black : AppColors.darkSurface),
       surfaceContainer: isLight
           ? (highContrast ? AppColors.white : AppColors.offWhite)
-          : (highContrast ? AppColors.darkHighContrastCard : AppColors.darkCard),
+          : (highContrast
+              ? AppColors.darkHighContrastCard
+              : AppColors.darkCard),
       surfaceContainerHigh: isLight
           ? AppColors.white
-          : (highContrast ? AppColors.darkHighContrastCard : AppColors.darkCard),
+          : (highContrast
+              ? AppColors.darkHighContrastCard
+              : AppColors.darkCard),
       surfaceContainerHighest: isLight
           ? (highContrast ? AppColors.white : AppColors.offWhite)
           : (highContrast ? const Color(0xFF1E1E1E) : AppColors.darkElevated),
@@ -95,7 +103,8 @@ class AppTheme {
       borderSide: BorderSide(color: scheme.primary, width: 1.5),
     );
 
-    final Color focusRingColor = highContrast ? scheme.onSurface : scheme.primary;
+    final Color focusRingColor =
+        highContrast ? scheme.onSurface : scheme.primary;
 
     return base.copyWith(
       extensions: <ThemeExtension<dynamic>>[

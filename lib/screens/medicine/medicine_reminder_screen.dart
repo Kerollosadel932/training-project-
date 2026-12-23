@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_services.dart';
@@ -26,16 +28,21 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
   }
 
   Future<void> _speakReminder(Medicine medicine) async {
-    final String notes =
-        medicine.notes.isEmpty ? '' : ', ${medicine.notes}';
+    final String notes = medicine.notes.isEmpty ? '' : ', ${medicine.notes}';
     await AppScope.of(context).tts.speak(
           'Time for your medicine. ${medicine.name}, ${medicine.dose}, '
           'at ${medicine.formattedEffectiveTime}$notes.',
         );
   }
 
-  void _markAsTaken(Medicine medicine) {
-    AppScope.of(context).medicineRepository.markTaken(medicine.id);
+  Future<void> _markAsTaken(Medicine medicine) async {
+    try {
+      await AppScope.of(context).medicineRepository.markTaken(medicine.id);
+    } catch (_) {
+      _showActionError();
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -44,8 +51,16 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
     Navigator.pop(context);
   }
 
-  void _snooze10Minutes(Medicine medicine) {
-    AppScope.of(context).medicineRepository.snooze(medicine.id, minutes: 10);
+  Future<void> _snooze10Minutes(Medicine medicine) async {
+    try {
+      await AppScope.of(context)
+          .medicineRepository
+          .snooze(medicine.id, minutes: 10);
+    } catch (_) {
+      _showActionError();
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -54,8 +69,14 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
     Navigator.pop(context);
   }
 
-  void _skipDose(Medicine medicine) {
-    AppScope.of(context).medicineRepository.skip(medicine.id);
+  Future<void> _skipDose(Medicine medicine) async {
+    try {
+      await AppScope.of(context).medicineRepository.skip(medicine.id);
+    } catch (_) {
+      _showActionError();
+      return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -64,9 +85,20 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
     Navigator.pop(context);
   }
 
+  void _showActionError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+            content: Text(
+                'Medicine reminder could not be updated. Please try again.')),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Medicine? medicine = _resolveMedicine(context);
+    final medicineRepo = AppScope.of(context).medicineRepository;
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final Color navy = scheme.onSurface;
@@ -74,32 +106,74 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
     final bool isDark = theme.brightness == Brightness.dark;
     final Color mutedColor = scheme.onSurfaceVariant;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
-            child: medicine == null
-                ? Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const PillBackButton(),
-                        const SizedBox(height: 24),
-                        Text(
-                          'No active medicine reminder.',
-                          style: TextStyle(fontSize: 18, color: navy),
-                        ),
-                      ],
-                    ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          unawaited(AppScope.maybeOf(context)?.tts.stop());
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(maxWidth: AppDimens.maxContentWidth),
+              child: ListenableBuilder(
+                listenable: medicineRepo,
+                builder: (context, _) {
+                  if (!medicineRepo.isReady) {
+                    final String? error = medicineRepo.lastError;
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PillBackButton(),
+                          const SizedBox(height: 24),
+                          if (error == null)
+                            const Center(child: CircularProgressIndicator())
+                          else
+                            Text(
+                              'Medicine data could not be loaded. Please sign in again or try later.',
+                              style: TextStyle(color: scheme.error),
+                            ),
+                        ],
+                      ),
+                    );
+                  }
+                  final Medicine? medicine = _resolveMedicine(context);
+                  if (medicine == null) {
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PillBackButton(),
+                          const SizedBox(height: 24),
+                          Text(
+                            'No active medicine reminder.',
+                            style: TextStyle(fontSize: 18, color: navy),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: PillBackButton(
+                            onPressed: () async {
+                              await AppScope.of(context).tts.stop();
+                              if (context.mounted) Navigator.maybePop(context);
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         Center(
                           child: Container(
                             width: 112,
@@ -324,7 +398,10 @@ class _MedicineReminderScreenState extends State<MedicineReminderScreen> {
                         ),
                       ],
                     ),
-                  ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

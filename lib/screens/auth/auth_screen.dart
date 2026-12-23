@@ -70,6 +70,10 @@ class _AuthScreenState extends State<AuthScreen> {
         _showMessage(result.message ?? 'Login failed');
         return;
       }
+      if (result.user != null) {
+        await AppScope.of(context).bindUser(result.user!.id);
+        if (!mounted) return;
+      }
       _showMessage(AppStrings.welcomeBack);
       Navigator.pushReplacementNamed(context, AppRoutes.home);
     } else {
@@ -170,9 +174,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         else
                           const SizedBox(height: AppDimens.gap),
                         AppButton(
-                          label: _isLogin
-                              ? AppStrings.login
-                              : AppStrings.register,
+                          label:
+                              _isLogin ? AppStrings.login : AppStrings.register,
                           isLoading: _isLoading,
                           onPressed: _submit,
                         ),

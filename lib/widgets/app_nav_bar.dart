@@ -161,9 +161,8 @@ class AppNavBar extends StatelessWidget {
                       children: List<Widget>.generate(_items.length, (index) {
                         final _NavItemConfig item = _items[index];
                         final bool isSelected = currentTab == item.tab;
-                        final String? tapHint = isSelected
-                            ? activeTabHint
-                            : 'Open ${item.label}';
+                        final String? tapHint =
+                            isSelected ? activeTabHint : 'Open ${item.label}';
                         return Expanded(
                           child: _NavBarButton(
                             label: item.label,
@@ -276,7 +275,7 @@ class _NavBarButtonState extends State<_NavBarButton> {
                   onTap: widget.onTap,
                   child: ExcludeSemantics(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 52),
+                      constraints: const BoxConstraints(minHeight: 56),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,

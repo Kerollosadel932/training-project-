@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_services.dart';
 import '../../core/constants/app_dimens.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/utils/validators.dart';
@@ -17,7 +18,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
-  final AuthRepository _repository = const AuthRepository();
 
   bool _isLoading = false;
 
@@ -30,11 +30,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
-    await _repository.sendResetLink(email: _emailController.text.trim());
+    final AuthResult result = await AppScope.of(context)
+        .auth
+        .sendResetLink(email: _emailController.text.trim());
     if (!mounted) return;
     setState(() => _isLoading = false);
+    if (!result.success) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(result.message ?? AppStrings.loadError)),
+        );
+      return;
+    }
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text(AppStrings.resetLinkSent)));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(AppStrings.resetLinkSent)));
     Navigator.pop(context);
   }
 

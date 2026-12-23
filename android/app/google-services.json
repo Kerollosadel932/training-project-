@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "385380749648",
+    "project_id": "guidepath-9b356",
+    "storage_bucket": "guidepath-9b356.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:385380749648:android:e93d378852eb8c7536dc55",
+        "android_client_info": {
+          "package_name": "com.example.guidepath"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8F9nOZ4RuFrgNn0yYfJ5Wgfyv4mDwzoM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

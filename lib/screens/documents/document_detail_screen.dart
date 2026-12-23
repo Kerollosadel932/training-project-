@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -9,6 +9,7 @@ import '../../core/constants/app_dimens.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/scanned_document.dart';
+import '../../data/models/auth_user.dart';
 import '../../widgets/pill_back_button.dart';
 
 class DocumentDetailScreen extends StatefulWidget {
@@ -24,11 +25,52 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   final ImagePicker _picker = ImagePicker();
   ScannedDocument? _document;
   bool _loading = true;
+  String? _error;
+  String? _uid;
+  StreamSubscription<AuthUser?>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final services = AppScope.of(context);
+      _authSubscription = services.auth.authStateChanges.listen(_onUserChanged);
+      _load();
+    });
+  }
+
+  Future<void> _onUserChanged(AuthUser? user) async {
+    final String? uid = user?.id;
+    if (uid == _uid) return;
+    _uid = uid;
+    final repository = AppScope.of(context).documentRepository;
+    setState(() {
+      _document = null;
+      _loading = true;
+      _error = null;
+    });
+    try {
+      if (uid == null) {
+        await repository.clearUser();
+      } else {
+        await repository.bindUser(uid);
+      }
+      if (mounted && uid != null) await _load();
+      if (mounted && uid == null) setState(() => _loading = false);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _loading = false;
+          _error = 'Document could not be loaded. Please try again.';
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -37,17 +79,36 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       setState(() => _loading = false);
       return;
     }
-    final ScannedDocument? doc =
-        await AppScope.of(context).documentRepository.getDocumentById(id);
-    if (!mounted) return;
-    setState(() {
-      _document = doc;
-      _loading = false;
-    });
+    try {
+      final ScannedDocument? doc =
+          await AppScope.of(context).documentRepository.getDocumentById(id);
+      if (!mounted) return;
+      setState(() {
+        _document = doc;
+        _error = null;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _document = null;
+        _error = 'Document could not be loaded. Please try again.';
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _save(ScannedDocument updated) async {
-    await AppScope.of(context).documentRepository.updateDocument(updated);
+    try {
+      await AppScope.of(context).documentRepository.updateDocument(updated);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Document changes could not be saved.')),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     setState(() => _document = updated);
   }
@@ -89,7 +150,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await AppScope.of(context).documentRepository.deleteDocument(doc.id);
+    try {
+      await AppScope.of(context).documentRepository.deleteDocument(doc.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Document could not be deleted.')),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     Navigator.pop(context);
   }
@@ -127,12 +197,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       );
       if (file == null || !mounted) return;
       final Uint8List bytes = await file.readAsBytes();
-      final DocumentPage page = DocumentPage(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        imageBase64: base64Encode(bytes),
-        addedAt: DateTime.now(),
-      );
-      await _save(doc.copyWith(pages: [...doc.pages, page]));
+      if (!mounted) return;
+      final DocumentPage page =
+          await AppScope.of(context).documentRepository.addPage(doc.id, bytes);
+      if (!mounted) return;
+      setState(() {
+        _document = doc.copyWith(pages: [...doc.pages, page]);
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -157,8 +228,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     if (doc == null) return;
     final List<DocumentPage> next = List<DocumentPage>.from(doc.pages);
     final DocumentPage current = next[index];
-    next[index] =
-        current.copyWith(rotationQuarterTurns: current.rotationQuarterTurns + 1);
+    next[index] = current.copyWith(
+        rotationQuarterTurns: current.rotationQuarterTurns + 1);
     await _save(doc.copyWith(pages: next));
   }
 
@@ -215,7 +286,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : doc == null
-                    ? const Center(child: Text('Document not found.'))
+                    ? Center(
+                        child: Text(_error ?? 'Document not found.'),
+                      )
                     : SingleChildScrollView(
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                         child: Column(
@@ -327,7 +400,8 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     )
                                   else
                                     ...List.generate(doc.pages.length, (index) {
-                                      final DocumentPage page = doc.pages[index];
+                                      final DocumentPage page =
+                                          doc.pages[index];
                                       return Container(
                                         margin:
                                             const EdgeInsets.only(bottom: 10),
@@ -357,11 +431,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                         BorderRadius.circular(
                                                             6),
                                                     border: Border.all(
-                                                      color: scheme
-                                                          .outlineVariant,
+                                                      color:
+                                                          scheme.outlineVariant,
                                                     ),
                                                   ),
-                                                  child: page.imageBase64.isEmpty
+                                                  child: !page.hasImage
                                                       ? Icon(
                                                           Icons
                                                               .description_outlined,
@@ -370,20 +444,65 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                                       : RotatedBox(
                                                           quarterTurns: page
                                                               .rotationQuarterTurns,
-                                                          child: Image.memory(
-                                                            page.bytes,
-                                                            fit: BoxFit.cover,
-                                                            errorBuilder: (
-                                                              _,
-                                                              __,
-                                                              ___,
-                                                            ) =>
-                                                                Icon(
-                                                              Icons
-                                                                  .description_outlined,
-                                                              color: primary,
-                                                            ),
-                                                          ),
+                                                          child: page
+                                                                  .hasNetworkImage
+                                                              ? Image.network(
+                                                                  page.imageUrl!,
+                                                                  fit: BoxFit
+                                                                      .cover,
+                                                                  loadingBuilder:
+                                                                      (
+                                                                    _,
+                                                                    child,
+                                                                    progress,
+                                                                  ) {
+                                                                    if (progress ==
+                                                                        null) {
+                                                                      return child;
+                                                                    }
+                                                                    return const Center(
+                                                                      child:
+                                                                          SizedBox(
+                                                                        width:
+                                                                            18,
+                                                                        height:
+                                                                            18,
+                                                                        child: CircularProgressIndicator(
+                                                                            strokeWidth:
+                                                                                2),
+                                                                      ),
+                                                                    );
+                                                                  },
+                                                                  errorBuilder:
+                                                                      (
+                                                                    _,
+                                                                    __,
+                                                                    ___,
+                                                                  ) =>
+                                                                          Icon(
+                                                                    Icons
+                                                                        .description_outlined,
+                                                                    color:
+                                                                        primary,
+                                                                  ),
+                                                                )
+                                                              : Image.memory(
+                                                                  page.bytes,
+                                                                  fit: BoxFit
+                                                                      .cover,
+                                                                  errorBuilder:
+                                                                      (
+                                                                    _,
+                                                                    __,
+                                                                    ___,
+                                                                  ) =>
+                                                                          Icon(
+                                                                    Icons
+                                                                        .description_outlined,
+                                                                    color:
+                                                                        primary,
+                                                                  ),
+                                                                ),
                                                         ),
                                                 ),
                                                 const SizedBox(width: 10),
@@ -537,8 +656,7 @@ class _RenameDocumentDialogState extends State<_RenameDocumentDialog> {
           controller: _ctrl,
           decoration: const InputDecoration(
             labelText: 'Document name',
-            contentPadding:
-                EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           ),
           validator: (v) => Validators.nonEmpty(v, 'document name'),
         ),

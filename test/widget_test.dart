@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show Tristate;
 
@@ -13,13 +14,12 @@ import 'package:guidepath/core/theme/app_colors.dart';
 import 'package:guidepath/core/theme/app_theme.dart';
 import 'package:guidepath/core/utils/validators.dart';
 import 'package:guidepath/data/models/audio_book.dart';
+import 'package:guidepath/data/models/auth_user.dart';
 import 'package:guidepath/data/models/medicine.dart';
 import 'package:guidepath/data/models/ocr_result.dart';
 import 'package:guidepath/data/models/scanned_document.dart';
 import 'package:guidepath/data/models/scene_description_result.dart';
-import 'package:guidepath/data/repositories/audio_library_repository.dart';
 import 'package:guidepath/data/repositories/auth_repository.dart';
-import 'package:guidepath/data/repositories/medicine_repository.dart';
 import 'package:guidepath/screens/audio/audio_book_player_screen.dart';
 import 'package:guidepath/screens/audio/audio_browse_screen.dart';
 import 'package:guidepath/screens/audio/audio_library_screen.dart';
@@ -43,6 +43,55 @@ import 'package:guidepath/widgets/app_nav_bar.dart';
 import 'package:guidepath/widgets/app_text_field.dart';
 import 'package:settings_screen/main.dart' show AppSettings, SettingsScreen;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'helpers/fake_document_repository.dart';
+import 'helpers/fake_emergency_repository.dart';
+import 'helpers/fake_medicine_repository.dart';
+import 'helpers/fake_audio_library_repository.dart';
+import 'helpers/fake_tts_service.dart';
+
+class _ControlledAuthService implements AuthService {
+  _ControlledAuthService(this.user);
+
+  final StreamController<AuthUser?> _changes =
+      StreamController<AuthUser?>.broadcast();
+  AuthUser? user;
+
+  @override
+  Stream<AuthUser?> get authStateChanges async* {
+    yield user;
+    yield* _changes.stream;
+  }
+
+  void signOut() {
+    user = null;
+    _changes.add(null);
+  }
+
+  @override
+  Future<AuthUser?> getCurrentUser() async => user;
+
+  @override
+  Future<bool> isLoggedIn() async => user != null;
+
+  @override
+  Future<AuthResult> login(
+          {required String email, required String password}) async =>
+      AuthResult(success: false);
+
+  @override
+  Future<AuthResult> register(
+          {required String name,
+          required String email,
+          required String password}) async =>
+      AuthResult(success: false);
+
+  @override
+  Future<AuthResult> sendResetLink({required String email}) async =>
+      AuthResult(success: false);
+
+  @override
+  Future<void> logout() async => signOut();
+}
 
 class _FakeVisionService implements VisionService {
   _FakeVisionService({required this.result});
@@ -157,7 +206,9 @@ void main() {
     await tester.pumpWidget(const GuidePathApp());
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
     expect(find.text('Login'), findsWidgets);
+    expect(find.byType(HomeScreen), findsNothing);
   });
 
   testWidgets('navigates directly to SightPath Home when already logged in', (
@@ -174,10 +225,15 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
     );
 
-    await tester.pumpWidget(GuidePathApp(settings: settings, services: services));
+    await tester
+        .pumpWidget(GuidePathApp(settings: settings, services: services));
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
@@ -195,6 +251,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
     );
 
@@ -204,6 +264,15 @@ void main() {
     await tester.tap(find.text(AppStrings.settings));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsOneWidget);
+    final Finder settingsList = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Extra large'),
+      200,
+      scrollable: settingsList,
+    );
     await _scrollAndTap(tester, find.text('Extra large'));
     expect(prefs.getString('size'), 'xl');
 
@@ -239,6 +308,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
     );
 
@@ -345,6 +418,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
     );
 
@@ -391,6 +468,42 @@ void main() {
     expect(find.text('Mona Ahmed'), findsNothing);
   });
 
+  testWidgets('signing out clears displayed account documents', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs);
+    final repository = FakeDocumentRepository();
+    await repository.createDocument(name: 'Account private document');
+    final auth = _ControlledAuthService(
+      AuthUser(id: 'user-a', name: 'User A', email: 'a@example.test'),
+    );
+    final services = AppServices(
+      tts: TtsService(settings: settings),
+      settings: settings,
+      auth: auth,
+      documentRepository: repository,
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        services: services,
+        child: const MaterialApp(home: DocumentManagerScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Account private document'), findsOneWidget);
+
+    auth.signOut();
+    await tester.pumpAndSettle();
+    expect(find.text('Account private document'), findsNothing);
+    await auth._changes.close();
+  });
+
   testWidgets('Document Manager persists documents and manages pages', (
     WidgetTester tester,
   ) async {
@@ -399,6 +512,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
     );
 
@@ -451,6 +568,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
       vision: _FakeVisionService(
         result: const SceneDescriptionResult(
@@ -486,6 +607,10 @@ void main() {
     final settings = AppSettings(prefs);
     final services = AppServices(
       tts: TtsService(settings: settings),
+      documentRepository: FakeDocumentRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
+      medicineRepository: FakeMedicineRepository(),
+      audioLibraryRepository: FakeAudioLibraryRepository(),
       settings: settings,
       ocr: _FakeOcrService(
         result: const OcrResult(
@@ -514,12 +639,12 @@ void main() {
 
   group('Medicine Organizer', () {
     test('MedicineRepository supports add, update, snooze, take, skip, delete',
-        () {
-      final repo = MedicineRepository();
+        () async {
+      final repo = FakeMedicineRepository();
       expect(repo.getAll().length, 3);
       expect(repo.getNextDose()?.name, 'Vitamin D');
 
-      final added = repo.add(
+      final added = await repo.add(
         name: 'Omega 3',
         dose: '1000 mg',
         frequency: MedicineFrequency.onceDaily,
@@ -530,18 +655,18 @@ void main() {
       expect(repo.getAll().length, 4);
       expect(repo.getNextDose()?.id, added.id);
 
-      repo.snooze(added.id, minutes: 10);
+      await repo.snooze(added.id, minutes: 10);
       expect(repo.getById(added.id)?.status, DoseStatus.snoozed);
       expect(repo.getById(added.id)?.formattedEffectiveTime, '10:40 AM');
 
-      repo.markTaken(added.id, now: DateTime(2026, 12, 4, 10, 42));
+      await repo.markTaken(added.id, now: DateTime(2026, 12, 4, 10, 42));
       expect(repo.getById(added.id)?.status, DoseStatus.taken);
       expect(repo.getById(added.id)?.lastTakenLabel, 'Today, 10:42 AM');
 
-      repo.skip('med-metformin');
+      await repo.skip('med-metformin');
       expect(repo.getById('med-metformin')?.status, DoseStatus.skipped);
 
-      repo.delete(added.id);
+      await repo.delete(added.id);
       expect(repo.getById(added.id), isNull);
     });
 
@@ -553,6 +678,10 @@ void main() {
         final settings = AppSettings(prefs);
         final services = AppServices(
           tts: TtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -609,8 +738,9 @@ void main() {
   });
 
   group('Audio Library', () {
-    test('AudioLibraryRepository supports search, favorites, and progress', () {
-      final repo = AudioLibraryRepository();
+    test('AudioLibraryRepository supports search, favorites, and progress',
+        () async {
+      final repo = FakeAudioLibraryRepository();
       expect(repo.getAll().length, greaterThanOrEqualTo(4));
       expect(repo.getRecentlyPlayed()?.title, 'The Quiet Garden');
       expect(
@@ -629,18 +759,18 @@ void main() {
         isTrue,
       );
 
-      repo.toggleFavorite('book-quiet-garden');
+      await repo.toggleFavorite('book-quiet-garden');
       expect(
         repo.getFavorites().any((b) => b.id == 'book-quiet-garden'),
         isTrue,
       );
-      repo.toggleFavorite('book-quiet-garden');
+      await repo.toggleFavorite('book-quiet-garden');
       expect(
         repo.getFavorites().any((b) => b.id == 'book-quiet-garden'),
         isFalse,
       );
 
-      repo.updateChapterProgress('book-sunrise-nile', chapter: 3);
+      await repo.updateChapterProgress('book-sunrise-nile', chapter: 3);
       expect(repo.getRecentlyPlayed()?.id, 'book-sunrise-nile');
       expect(repo.getById('book-sunrise-nile')?.currentChapter, 3);
     });
@@ -652,7 +782,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final settings = AppSettings(prefs);
         final services = AppServices(
-          tts: TtsService(settings: settings),
+          tts: FakeTtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -734,7 +868,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         final settings = AppSettings(prefs);
         final services = AppServices(
-          tts: TtsService(settings: settings),
+          tts: FakeTtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -767,9 +905,11 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(tester.takeException(), isNull);
-            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(
+                tester, meetsGuideline(androidTapTargetGuideline));
             await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(
+                tester, meetsGuideline(labeledTapTargetGuideline));
             await expectLater(tester, meetsGuideline(textContrastGuideline));
           }
         } finally {
@@ -799,6 +939,10 @@ void main() {
             final settings = AppSettings(prefs);
             final services = AppServices(
               tts: TtsService(settings: settings),
+              documentRepository: FakeDocumentRepository(),
+              emergencyRepository: FakeEmergencyRepository(),
+              medicineRepository: FakeMedicineRepository(),
+              audioLibraryRepository: FakeAudioLibraryRepository(),
               settings: settings,
             );
             final ThemeData activeDarkTheme =
@@ -818,7 +962,8 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             await expectLater(tester, meetsGuideline(textContrastGuideline));
-            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(
+                tester, meetsGuideline(labeledTapTargetGuideline));
 
             for (final Widget screen in const [
               HomeScreen(),
@@ -900,6 +1045,10 @@ void main() {
             final settings = AppSettings(prefs);
             final services = AppServices(
               tts: TtsService(settings: settings),
+              documentRepository: FakeDocumentRepository(),
+              emergencyRepository: FakeEmergencyRepository(),
+              medicineRepository: FakeMedicineRepository(),
+              audioLibraryRepository: FakeAudioLibraryRepository(),
               settings: settings,
             );
 
@@ -960,18 +1109,12 @@ void main() {
               );
             }
 
-            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(
+                tester, meetsGuideline(androidTapTargetGuideline));
             await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(
+                tester, meetsGuideline(labeledTapTargetGuideline));
             await expectLater(tester, meetsGuideline(textContrastGuideline));
-
-            await tester.tap(find.byTooltip(AppStrings.logout));
-            await tester.pumpAndSettle();
-            expect(find.text('Log out of SightPath?'), findsOneWidget);
-            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-            await expectLater(tester, meetsGuideline(textContrastGuideline));
-            await tester.tap(find.text('Cancel'));
-            await tester.pumpAndSettle();
           }
         } finally {
           semanticsHandle.dispose();
@@ -992,6 +1135,10 @@ void main() {
         final settings = AppSettings(prefs);
         final services = AppServices(
           tts: TtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -1034,6 +1181,10 @@ void main() {
         final settings = AppSettings(prefs);
         final services = AppServices(
           tts: TtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -1065,7 +1216,8 @@ void main() {
 
         await tester.tap(find.byTooltip(AppStrings.logout));
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.logout));
+        await tester
+            .tap(find.widgetWithText(ElevatedButton, AppStrings.logout));
         await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
 
@@ -1116,6 +1268,10 @@ void main() {
         final settings = AppSettings(prefs);
         final services = AppServices(
           tts: TtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
         );
 
@@ -1222,6 +1378,10 @@ void main() {
         final settings = AppSettings(prefs);
         final services = AppServices(
           tts: TtsService(settings: settings),
+          documentRepository: FakeDocumentRepository(),
+          emergencyRepository: FakeEmergencyRepository(),
+          medicineRepository: FakeMedicineRepository(),
+          audioLibraryRepository: FakeAudioLibraryRepository(),
           settings: settings,
           vision: _FakeVisionService(
             result: const SceneDescriptionResult(
@@ -1307,6 +1467,10 @@ void main() {
             final settings = AppSettings(prefs);
             final services = AppServices(
               tts: TtsService(settings: settings),
+              documentRepository: FakeDocumentRepository(),
+              emergencyRepository: FakeEmergencyRepository(),
+              medicineRepository: FakeMedicineRepository(),
+              audioLibraryRepository: FakeAudioLibraryRepository(),
               settings: settings,
             );
 

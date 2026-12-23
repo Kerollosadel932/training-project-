@@ -24,58 +24,206 @@ class AudioBookPlayerScreen extends StatefulWidget {
   State<AudioBookPlayerScreen> createState() => _AudioBookPlayerScreenState();
 }
 
-class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
+class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   bool _initialized = false;
   bool _isThisScreenPlaying = false;
+  AudioLibraryRepository? _listenedRepository;
+  TtsService? _listenedTts;
+  String? _lastResolvedBookId;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_initialized) return;
+    final AppServices services = AppScope.of(context);
+    if (!identical(services.audioLibraryRepository, _listenedRepository)) {
+      _listenedRepository?.removeListener(_onRepositoryChanged);
+      _listenedRepository = services.audioLibraryRepository;
+      _listenedRepository!.addListener(_onRepositoryChanged);
+    }
+    if (!identical(services.tts, _listenedTts)) {
+      _listenedTts?.state.removeListener(_onPlaybackStateChanged);
+      _listenedTts?.currentLineIndex.removeListener(_onLineIndexChanged);
+      _listenedTts = services.tts;
+      _listenedTts!.state.addListener(_onPlaybackStateChanged);
+      _listenedTts!.currentLineIndex.addListener(_onLineIndexChanged);
+    }
+    _initializePlaybackIfReady();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.inactive &&
+        state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    final AudioLibraryRepository? repo = _listenedRepository;
+    final String? id = _lastResolvedBookId;
+    if (!_isThisScreenPlaying || repo == null || !repo.isReady || id == null) {
+      return;
+    }
+    final AudioBook? book = repo.getById(id);
+    if (book != null && _listenedTts != null) {
+      unawaited(
+        _savePlaybackPosition(
+          repo,
+          book,
+          _listenedTts!.currentLineIndex.value,
+          flushImmediately: true,
+        ),
+      );
+    }
+  }
+
+  void _initializePlaybackIfReady() {
+    final AudioLibraryRepository? repo = _listenedRepository;
+    if (_initialized || repo == null || !repo.isReady) return;
     _initialized = true;
     final bool screenReaderActive = MediaQuery.accessibleNavigationOf(context);
-    final AudioLibraryRepository repo =
-        AppScope.of(context).audioLibraryRepository;
     final AudioBook? book = _resolveBook(repo);
-    if (book != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        repo.markPlayed(book.id);
-        if (widget.autoPlay && !screenReaderActive) {
-          _playCurrentChapter(book);
-        }
-      });
+    if (book == null) return;
+    _lastResolvedBookId = book.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_beginPlayback(book, repo, screenReaderActive));
+    });
+  }
+
+  Future<void> _beginPlayback(
+    AudioBook book,
+    AudioLibraryRepository repo,
+    bool screenReaderActive,
+  ) async {
+    try {
+      await repo.markPlayed(book.id);
+    } catch (_) {
+      _showPlaybackError('Playback progress could not be saved.');
     }
+    if (!mounted) return;
+    final AudioBook? current = repo.isReady ? repo.getById(book.id) : null;
+    if (widget.autoPlay && !screenReaderActive && current != null) {
+      await _playCurrentChapter(current);
+    }
+  }
+
+  void _onRepositoryChanged() {
+    final AudioLibraryRepository? repo = _listenedRepository;
+    if (repo == null || !mounted) return;
+    if (!repo.isReady) {
+      _initialized = false;
+      _lastResolvedBookId = null;
+      if (_isThisScreenPlaying) {
+        _isThisScreenPlaying = false;
+        unawaited(_listenedTts?.stop());
+      }
+    } else {
+      _initializePlaybackIfReady();
+    }
+    setState(() {});
+  }
+
+  void _onLineIndexChanged() {
+    final TtsService? tts = _listenedTts;
+    final AudioLibraryRepository? repo = _listenedRepository;
+    final String? id = _lastResolvedBookId;
+    if (!_isThisScreenPlaying ||
+        tts == null ||
+        repo == null ||
+        !repo.isReady ||
+        id == null) {
+      return;
+    }
+    final AudioBook? book = repo.getById(id);
+    if (book == null) return;
+    final int lineIndex = tts.currentLineIndex.value;
+    if (lineIndex < 0 || lineIndex == book.currentLineIndex) return;
+    unawaited(_savePlaybackPosition(repo, book, lineIndex));
+  }
+
+  void _onPlaybackStateChanged() {
+    final TtsService? tts = _listenedTts;
+    final AudioLibraryRepository? repo = _listenedRepository;
+    if (tts == null ||
+        repo == null ||
+        !_isThisScreenPlaying ||
+        tts.state.value != TtsPlaybackState.idle ||
+        !repo.isReady ||
+        _lastResolvedBookId == null) {
+      return;
+    }
+    final AudioBook? book = repo.getById(_lastResolvedBookId!);
+    if (book == null) return;
+    _isThisScreenPlaying = false;
+    unawaited(
+      _savePlaybackPosition(
+        repo,
+        book,
+        tts.currentLineIndex.value,
+        flushImmediately: true,
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _showPlaybackError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _listenedRepository?.removeListener(_onRepositoryChanged);
+    _listenedTts?.state.removeListener(_onPlaybackStateChanged);
+    _listenedTts?.currentLineIndex.removeListener(_onLineIndexChanged);
     _scrollController.dispose();
     super.dispose();
   }
 
   AudioBook? _resolveBook(AudioLibraryRepository repo) {
+    if (!repo.isReady) return null;
     final String? id = widget.bookId;
     if (id != null && id.isNotEmpty) {
-      return repo.getById(id);
+      final AudioBook? book = repo.getById(id);
+      _lastResolvedBookId = book?.id;
+      return book;
     }
-    return repo.getRecentlyPlayed();
+    final AudioBook? book = repo.getRecentlyPlayed();
+    _lastResolvedBookId = book?.id;
+    return book;
   }
 
   Future<void> _playCurrentChapter(
     AudioBook book, {
-    int startIndex = 0,
+    int? startIndex,
   }) async {
     final TtsService tts = AppScope.of(context).tts;
     _isThisScreenPlaying = true;
-    await tts.speakLines(book.activeChapter.lines, startIndex: startIndex);
+    try {
+      await tts.speakLines(
+        book.activeChapter.lines,
+        startIndex: startIndex ?? book.currentLineIndex,
+      );
+    } catch (_) {
+      _isThisScreenPlaying = false;
+      _showPlaybackError('This chapter could not be played.');
+    }
   }
 
   Future<void> _togglePlayPause(AudioBook book, TtsPlaybackState state) async {
     final TtsService tts = AppScope.of(context).tts;
     if (state == TtsPlaybackState.playing && _isThisScreenPlaying) {
       await tts.pause();
+      await _saveCurrentPlaybackPosition(book);
     } else if (state == TtsPlaybackState.paused && _isThisScreenPlaying) {
       await tts.resume();
     } else {
@@ -83,9 +231,58 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
     }
   }
 
+  Future<void> _savePlaybackPosition(
+    AudioLibraryRepository repo,
+    AudioBook book,
+    int lineIndex, {
+    bool flushImmediately = false,
+  }) async {
+    try {
+      await repo.savePlaybackPosition(
+        book.id,
+        lineIndex: lineIndex < 0 ? book.currentLineIndex : lineIndex,
+      );
+      if (flushImmediately) {
+        await repo.flushPendingProgress();
+      }
+    } catch (_) {
+      _showPlaybackError('Playback progress could not be saved.');
+    }
+  }
+
+  Future<void> _saveCurrentPlaybackPosition(AudioBook book) async {
+    final AudioLibraryRepository? repo = _listenedRepository;
+    final TtsService? tts = _listenedTts;
+    if (repo == null || tts == null || !repo.isReady) return;
+    await _savePlaybackPosition(
+      repo,
+      book,
+      tts.currentLineIndex.value,
+      flushImmediately: true,
+    );
+  }
+
+  Future<void> _toggleFavorite(
+    AudioLibraryRepository repo,
+    String bookId,
+  ) async {
+    try {
+      await repo.toggleFavorite(bookId);
+    } catch (_) {
+      _showPlaybackError('Favorite could not be saved. Please try again.');
+    }
+  }
+
   Future<void> _stopPlayback() async {
+    final TtsService tts = _listenedTts ?? AppScope.of(context).tts;
+    final AudioLibraryRepository? repo = _listenedRepository;
+    final String? id = _lastResolvedBookId;
+    if (repo != null && repo.isReady && id != null) {
+      final AudioBook? book = repo.getById(id);
+      if (book != null) await _saveCurrentPlaybackPosition(book);
+    }
     _isThisScreenPlaying = false;
-    await AppScope.of(context).tts.stop();
+    await tts.stop();
   }
 
   Future<void> _changeChapter(
@@ -97,8 +294,14 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
         (book.currentChapter + delta).clamp(1, book.totalChapters);
     if (nextChapter == book.currentChapter) return;
     _isThisScreenPlaying = false;
-    repo.updateChapterProgress(book.id, chapter: nextChapter);
-    await AppScope.of(context).tts.stop();
+    await (_listenedTts ?? AppScope.of(context).tts).stop();
+    try {
+      await repo.updateChapterProgress(book.id, chapter: nextChapter);
+    } catch (_) {
+      _showPlaybackError(
+          'Chapter progress could not be saved. Please try again.');
+      return;
+    }
     if (!mounted) return;
     final AudioBook? updated = repo.getById(book.id);
     if (updated != null && !MediaQuery.accessibleNavigationOf(context)) {
@@ -121,13 +324,26 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
     final bool highContrast =
         isDark ? surface == AppColors.black : navy == AppColors.black;
     final Color mutedColor = scheme.onSurfaceVariant;
-    final Color headerFill =
-        isDark ? AppColors.darkPrimaryContainer : primary;
+    final Color headerFill = isDark ? AppColors.darkPrimaryContainer : primary;
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && _isThisScreenPlaying) {
-          tts.stop();
+          final String? id = _lastResolvedBookId;
+          final AudioBook? book =
+              repo.isReady && id != null ? repo.getById(id) : null;
+          _isThisScreenPlaying = false;
+          if (book != null) {
+            unawaited(
+              _savePlaybackPosition(
+                repo,
+                book,
+                tts.currentLineIndex.value,
+                flushImmediately: true,
+              ),
+            );
+          }
+          unawaited(tts.stop());
         }
       },
       child: Scaffold(
@@ -139,6 +355,25 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
               child: ListenableBuilder(
                 listenable: repo,
                 builder: (context, _) {
+                  if (!repo.isReady) {
+                    return Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const PillBackButton(),
+                          const SizedBox(height: 24),
+                          if (repo.lastError == null)
+                            const Center(child: CircularProgressIndicator())
+                          else
+                            Text(
+                              'Audio library could not be loaded. Please sign in again or try later.',
+                              style: TextStyle(color: scheme.error),
+                            ),
+                        ],
+                      ),
+                    );
+                  }
                   final AudioBook? book = _resolveBook(repo);
                   if (book == null) {
                     return Padding(
@@ -167,8 +402,9 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: PillBackButton(
-                            onPressed: () {
-                              unawaited(_stopPlayback());
+                            onPressed: () async {
+                              await _stopPlayback();
+                              if (!context.mounted) return;
                               Navigator.maybePop(context);
                             },
                           ),
@@ -244,7 +480,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                       minHeight: 48,
                                     ),
                                     onPressed: () =>
-                                        repo.toggleFavorite(book.id),
+                                        _toggleFavorite(repo, book.id),
                                     icon: Icon(
                                       book.isFavorite
                                           ? Icons.favorite
@@ -530,8 +766,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                             ),
                                             style: OutlinedButton.styleFrom(
                                               backgroundColor: surface,
-                                              minimumSize:
-                                                  const Size(48, 48),
+                                              minimumSize: const Size(48, 48),
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 8,
@@ -576,8 +811,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                             ),
                                             style: OutlinedButton.styleFrom(
                                               backgroundColor: surface,
-                                              minimumSize:
-                                                  const Size(48, 48),
+                                              minimumSize: const Size(48, 48),
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 8,
@@ -627,8 +861,7 @@ class _AudioBookPlayerScreenState extends State<AudioBookPlayerScreen> {
                                             ),
                                             style: OutlinedButton.styleFrom(
                                               backgroundColor: surface,
-                                              minimumSize:
-                                                  const Size(48, 48),
+                                              minimumSize: const Size(48, 48),
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                 horizontal: 8,

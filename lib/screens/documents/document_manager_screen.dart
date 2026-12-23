@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/validators.dart';
 import '../../data/models/scanned_document.dart';
+import '../../data/models/auth_user.dart';
 import '../../widgets/app_nav_bar.dart';
 import '../../widgets/pill_back_button.dart';
 
@@ -24,21 +25,73 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
   final ImagePicker _picker = ImagePicker();
   List<ScannedDocument> _documents = [];
   bool _loading = true;
+  String? _error;
+  String? _uid;
+  StreamSubscription<AuthUser?>? _authSubscription;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDocuments());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final services = AppScope.of(context);
+      _authSubscription = services.auth.authStateChanges.listen(_onUserChanged);
+      _loadDocuments();
+    });
+  }
+
+  Future<void> _onUserChanged(AuthUser? user) async {
+    final String? uid = user?.id;
+    if (uid == _uid) return;
+    _uid = uid;
+    final repository = AppScope.of(context).documentRepository;
+    setState(() {
+      _documents = [];
+      _loading = true;
+      _error = null;
+    });
+    try {
+      if (uid == null) {
+        await repository.clearUser();
+      } else {
+        await repository.bindUser(uid);
+      }
+      if (mounted && uid != null) await _loadDocuments();
+      if (mounted && uid == null) setState(() => _loading = false);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Documents could not be loaded. Please try again.';
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadDocuments() async {
-    final List<ScannedDocument> docs =
-        await AppScope.of(context).documentRepository.getDocuments();
-    if (!mounted) return;
-    setState(() {
-      _documents = docs;
-      _loading = false;
-    });
+    try {
+      final List<ScannedDocument> docs =
+          await AppScope.of(context).documentRepository.getDocuments();
+      if (!mounted) return;
+      setState(() {
+        _documents = docs;
+        _error = null;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _documents = [];
+        _error = 'Documents could not be loaded. Please try again.';
+        _loading = false;
+      });
+    }
   }
 
   Future<void> _addNewDocument() async {
@@ -49,30 +102,32 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
     );
     if (draft == null || !mounted) return;
 
-    final List<DocumentPage> initialPages = draft.bytes == null
-        ? []
-        : [
-            DocumentPage(
-              id: DateTime.now().microsecondsSinceEpoch.toString(),
-              imageBase64: base64Encode(draft.bytes!),
-              addedAt: DateTime.now(),
-            ),
-          ];
-
-    final ScannedDocument created =
-        await AppScope.of(context).documentRepository.createDocument(
-              name: draft.name,
-              initialPages: initialPages,
-            );
-    if (!mounted) return;
-    await _loadDocuments();
-    if (!mounted) return;
-    await Navigator.pushNamed(
-      context,
-      AppRoutes.documentDetail,
-      arguments: created.id,
-    );
-    if (mounted) _loadDocuments();
+    try {
+      final ScannedDocument created =
+          await AppScope.of(context).documentRepository.createDocument(
+                name: draft.name,
+              );
+      if (!mounted) return;
+      if (draft.bytes != null && draft.bytes!.isNotEmpty) {
+        await AppScope.of(context)
+            .documentRepository
+            .addPage(created.id, draft.bytes!);
+        if (!mounted) return;
+      }
+      await _loadDocuments();
+      if (!mounted) return;
+      await Navigator.pushNamed(
+        context,
+        AppRoutes.documentDetail,
+        arguments: created.id,
+      );
+      if (mounted) _loadDocuments();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Document could not be saved.')),
+      );
+    }
   }
 
   Future<void> _openDocument(ScannedDocument doc) async {
@@ -166,6 +221,12 @@ class _DocumentManagerScreenState extends State<DocumentManagerScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(_error!,
+                                style: TextStyle(color: scheme.error)),
+                          ),
                         if (_documents.isEmpty)
                           Container(
                             padding: const EdgeInsets.symmetric(

@@ -50,6 +50,23 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
     );
   }
 
+  Future<void> _toggleFavorite(
+    AudioLibraryRepository repository,
+    String bookId,
+  ) async {
+    try {
+      await repository.toggleFavorite(bookId);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+              content: Text('Favorite could not be saved. Please try again.')),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final AudioLibraryRepository repo =
@@ -74,6 +91,19 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
             child: ListenableBuilder(
               listenable: repo,
               builder: (context, _) {
+                if (!repo.isReady) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: repo.lastError == null
+                          ? const CircularProgressIndicator()
+                          : const Text(
+                              'Audio library could not be loaded. Please sign in again or try later.',
+                              textAlign: TextAlign.center,
+                            ),
+                    ),
+                  );
+                }
                 final List<AudioBook> books = repo.search(
                   query: _query,
                   category: _selectedCategory,
@@ -240,7 +270,7 @@ class _AudioBrowseScreenState extends State<AudioBrowseScreen> {
                             book: book,
                             showFavoriteToggle: true,
                             onToggleFavorite: () =>
-                                repo.toggleFavorite(book.id),
+                                _toggleFavorite(repo, book.id),
                             onPlay: () => _openBook(book),
                           ),
                         ),

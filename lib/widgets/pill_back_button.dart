@@ -31,8 +31,8 @@ class PillBackButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: navy,
           backgroundColor: surface,
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          minimumSize: const Size(56, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: const StadiumBorder(),
           side: BorderSide(color: primary, width: 1.5),
         ),

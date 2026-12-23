@@ -58,16 +58,40 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
 
     setState(() => _loading = true);
     final AppServices services = AppScope.of(context);
+    final bool autoRead = services.settings?.autoRead ?? true;
     final String lang = services.settings?.lang ?? 'en';
-    final SceneDescriptionResult res =
-        await services.vision.describeScene(bytes, languageCode: lang);
+    if (autoRead) {
+      unawaited(services.tts.speak('Analyzing.').catchError((_) {}));
+    }
+    SceneDescriptionResult res;
+    try {
+      res = await services.vision.describeScene(bytes, languageCode: lang);
+    } catch (_) {
+      res = SceneDescriptionResult(
+        description: '',
+        detectedItems: const [],
+        isConfigured: services.vision.isConfigured,
+        errorMessage:
+            'Could not describe this scene. Check your connection and try again.',
+      );
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
       _result = res;
     });
     if (res.hasContent) {
-      await services.tts.speak(res.description);
+      if (autoRead) {
+        try {
+          await services.tts.speak(res.description);
+        } catch (_) {
+          // Keep the description on screen if the speech plugin is unavailable.
+        }
+      }
+    } else {
+      unawaited(
+        services.tts.speak('Analysis failed.').catchError((_) {}),
+      );
     }
   }
 
@@ -113,12 +137,15 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    AppStrings.sceneDescription,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w800,
-                      color: navy,
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      AppStrings.sceneDescription,
+                      style: TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        color: navy,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -208,7 +235,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primary,
                             foregroundColor: onPrimary,
-                            minimumSize: const Size.fromHeight(54),
+                            minimumSize: const Size.fromHeight(72),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -230,7 +257,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           ),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: scheme.surface,
-                            minimumSize: const Size.fromHeight(54),
+                            minimumSize: const Size.fromHeight(72),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -265,7 +292,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           ),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: scheme.surface,
-                            minimumSize: const Size.fromHeight(54),
+                            minimumSize: const Size.fromHeight(56),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -282,7 +309,9 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                             if (!context.mounted) return;
                             Navigator.popUntil(
                               context,
-                              ModalRoute.withName(AppRoutes.home),
+                              (Route<dynamic> route) =>
+                                  route.settings.name == AppRoutes.home ||
+                                  route.isFirst,
                             );
                           },
                           icon: Icon(Icons.home, color: primary),
@@ -296,7 +325,7 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
                           ),
                           style: OutlinedButton.styleFrom(
                             backgroundColor: scheme.surface,
-                            minimumSize: const Size.fromHeight(54),
+                            minimumSize: const Size.fromHeight(56),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -349,47 +378,63 @@ class _SceneDescriptionScreenState extends State<SceneDescriptionScreen> {
           ),
           const SizedBox(height: 10),
           if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Row(
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(width: 14),
-                  Expanded(child: Text('Analyzing captured scene...')),
-                ],
+            Semantics(
+              liveRegion: true,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(width: 14),
+                    Expanded(child: Text('Analyzing captured scene...')),
+                  ],
+                ),
               ),
             )
           else if (_result == null || !_result!.hasContent)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  _result?.errorMessage ??
-                      'No scene description is available for this photo.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: navy,
-                    height: 1.4,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _result?.errorMessage ??
+                        'Analysis failed. No scene description is available for this photo.',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: navy,
+                      height: 1.4,
+                    ),
                   ),
                 ),
-                if (_result?.isConfigured ?? false) ...[
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _analyzeScene,
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Retry'),
-                  ),
-                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _analyzeScene,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Try Again'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(56, 56),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             )
           else
-            Text(
-              _result!.description,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: navy,
-                height: 1.35,
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _result!.description,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: navy,
+                  height: 1.4,
+                ),
               ),
             ),
         ],
