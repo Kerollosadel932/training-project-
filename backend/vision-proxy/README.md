@@ -26,6 +26,36 @@ npm start
 
 For quick local testing without a signed-in user you may set `$env:REQUIRE_AUTH = "false"`. Never do this on a public host.
 
+## Deploy on Vercel
+
+This directory includes `vercel.json` and zero-dependency Web Standard entrypoints at `api/describe.mjs` and `api/healthz.mjs` that reuse `server.mjs`.
+
+1. **CLI deployment** (from `backend/vision-proxy`):
+   ```powershell
+   cd backend\vision-proxy
+   vercel login
+   vercel link
+   ```
+   Or import the repo in the Vercel Dashboard with **Root Directory** set to `backend/vision-proxy` and **Framework Preset** set to **Other**.
+2. **Set Environment Variables** (mark `GEMINI_API_KEY` as a Secret; add for Production and Preview if needed):
+   - `GEMINI_API_KEY` *(secret, server only)*
+   - `FIREBASE_PROJECT_ID=guidepath-9b356`
+   - `REQUIRE_AUTH=true`
+   - `GEMINI_MODEL=gemini-3.5-flash-lite` *(recommended instead of deprecated `gemini-2.5-flash`)*
+   - Optional: `ALLOWED_ORIGINS` (comma-separated Web origins), `RATE_LIMIT_PER_MINUTE`, `GEMINI_TIMEOUT_MS`, `MAX_TRACKED_KEYS`.
+3. **Deploy to production:**
+   ```powershell
+   vercel --prod
+   ```
+4. Verify `https://YOUR-VERCEL-HOST/healthz` returns `{"ok":true}`, then run/build Flutter with:
+   ```powershell
+   flutter run --dart-define=VISION_API_URL=https://YOUR-VERCEL-HOST/describe
+   ```
+
+Vercel notes:
+- Request bodies on Vercel Functions are capped at **4.5 MB** (returning `413` for larger base64 photos).
+- The built-in rate limiter is in-memory per instance, so it resets on cold starts and is not shared across concurrent instances. Use Vercel Firewall rate limiting or shared storage (such as Upstash Redis) if you need strict global limits.
+
 ## Deploy on Render
 
 - **Service Type:** Web Service

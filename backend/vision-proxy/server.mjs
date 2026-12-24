@@ -104,7 +104,33 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function createHandler(config, deps = {}) {
+async function readWebBody(request) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        const err = new Error('too large');
+        err.status = 413;
+        throw err;
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } catch (err) {
+    if (err?.status === 413) {
+      await reader.cancel().catch(() => {});
+    }
+    throw err;
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+function createCoreHandler(config, deps = {}) {
   const fetchImpl = deps.fetch ?? fetch;
   const getCerts = deps.getCerts ?? createCertProvider(fetchImpl);
   const now = deps.now ?? (() => Date.now());
@@ -129,8 +155,8 @@ export function createHandler(config, deps = {}) {
     return false;
   }
 
-  return async function handler(req, res) {
-    const origin = req.headers.origin;
+  return async function handleCore({ method, pathname, getHeader, remoteAddress, readRawBody }) {
+    const origin = getHeader('origin');
     const cors = {};
     if (origin && config.allowedOrigins.includes(origin)) {
       cors['Access-Control-Allow-Origin'] = origin;
@@ -139,21 +165,22 @@ export function createHandler(config, deps = {}) {
       cors['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
     }
 
-    if (req.method === 'GET' && req.url === '/healthz') return send(res, 200, { ok: true }, cors);
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, cors);
-      return res.end();
+    if (method === 'GET' && pathname === '/healthz') {
+      return { status: 200, headers: cors, body: { ok: true } };
     }
-    if (req.method !== 'POST' || req.url !== '/describe') {
-      return send(res, 404, { error: 'not found' }, cors);
+    if (method === 'OPTIONS') {
+      return { status: 204, headers: cors, body: null };
+    }
+    if (method !== 'POST' || pathname !== '/describe') {
+      return { status: 404, headers: cors, body: { error: 'not found' } };
     }
     if (!config.geminiApiKey) {
-      return send(res, 503, { error: 'service is not configured' }, cors);
+      return { status: 503, headers: cors, body: { error: 'service is not configured' } };
     }
 
-    let rateKey = req.socket?.remoteAddress ?? 'unknown';
+    let rateKey = remoteAddress ?? 'unknown';
     if (config.requireAuth) {
-      const header = req.headers.authorization ?? '';
+      const header = getHeader('authorization') ?? '';
       const token = header.startsWith('Bearer ') ? header.slice(7) : '';
       try {
         const claims = await verifyFirebaseIdToken(token, {
@@ -163,26 +190,32 @@ export function createHandler(config, deps = {}) {
         });
         rateKey = claims.sub;
       } catch {
-        return send(res, 401, { error: 'sign in required' }, cors);
+        return { status: 401, headers: cors, body: { error: 'sign in required' } };
       }
     }
     if (rateLimited(rateKey)) {
-      return send(res, 429, { error: 'too many requests' }, { 'Retry-After': '60', ...cors });
+      return {
+        status: 429,
+        headers: { 'Retry-After': '60', ...cors },
+        body: { error: 'too many requests' },
+      };
     }
 
     let body;
     try {
-      body = JSON.parse(await readBody(req));
+      body = JSON.parse(await readRawBody());
     } catch (err) {
-      if (err.status === 413) return send(res, 413, { error: 'image too large' }, cors);
-      return send(res, 400, { error: 'invalid JSON' }, cors);
+      if (err?.status === 413) {
+        return { status: 413, headers: cors, body: { error: 'image too large' } };
+      }
+      return { status: 400, headers: cors, body: { error: 'invalid JSON' } };
     }
     const problem = validateBody(body);
-    if (problem) return send(res, 400, { error: problem }, cors);
+    if (problem) return { status: 400, headers: cors, body: { error: problem } };
 
     // The client may not choose the model or any other Gemini parameter.
     const geminiBody = buildGeminiRequest(body);
-    if (!geminiBody) return send(res, 400, { error: 'invalid image part' }, cors);
+    if (!geminiBody) return { status: 400, headers: cors, body: { error: 'invalid image part' } };
     const endpoint = `${config.geminiApiBaseUrl}/models/${encodeURIComponent(config.model)}:generateContent`;
 
     try {
@@ -196,26 +229,82 @@ export function createHandler(config, deps = {}) {
         signal: AbortSignal.timeout(config.upstreamTimeoutMs),
       });
       const text = await upstream.text();
-      if (upstream.status === 429) return send(res, 429, { error: 'provider busy' }, cors);
-      if (!upstream.ok) return send(res, 502, { error: 'provider error' }, cors);
+      if (upstream.status === 429) {
+        return { status: 429, headers: cors, body: { error: 'provider busy' } };
+      }
+      if (!upstream.ok) {
+        console.error('gemini upstream error', { status: upstream.status, model: config.model });
+        return { status: 502, headers: cors, body: { error: 'provider error' } };
+      }
 
       let parsed;
       try {
         parsed = JSON.parse(text);
       } catch {
-        return send(res, 502, { error: 'provider error' }, cors);
+        console.error('gemini invalid JSON response');
+        return { status: 502, headers: cors, body: { error: 'provider error' } };
       }
       const content = extractGeminiText(parsed);
-      if (!content) return send(res, 502, { error: 'provider error' }, cors);
+      if (!content) {
+        console.error('gemini empty content response');
+        return { status: 502, headers: cors, body: { error: 'provider error' } };
+      }
 
       // Preserve the existing /describe response format expected by Flutter.
-      return send(res, 200, { choices: [{ message: { content } }] }, cors);
+      return { status: 200, headers: cors, body: { choices: [{ message: { content } }] } };
     } catch (err) {
       if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
-        return send(res, 504, { error: 'provider timeout' }, cors);
+        console.error('gemini upstream timeout');
+        return { status: 504, headers: cors, body: { error: 'provider timeout' } };
       }
-      return send(res, 502, { error: 'provider unreachable' }, cors);
+      console.error('gemini upstream unreachable', { name: err?.name ?? 'Error' });
+      return { status: 502, headers: cors, body: { error: 'provider unreachable' } };
     }
+  };
+}
+
+export function createHandler(config, deps = {}) {
+  const handleCore = createCoreHandler(config, deps);
+  return async function handler(req, res) {
+    const result = await handleCore({
+      method: req.method,
+      pathname: req.url,
+      getHeader: (name) => {
+        const value = req.headers[name];
+        return Array.isArray(value) ? value[0] : value;
+      },
+      remoteAddress: req.socket?.remoteAddress ?? 'unknown',
+      readRawBody: () => readBody(req),
+    });
+    if (result.body === null) {
+      res.writeHead(result.status, result.headers);
+      return res.end();
+    }
+    return send(res, result.status, result.body, result.headers);
+  };
+}
+
+/** Web-standard Request/Response handler for serverless platforms such as Vercel. */
+export function createWebHandler(config, deps = {}, pathnameOverride) {
+  const handleCore = createCoreHandler(config, deps);
+  return async function webHandler(request) {
+    const forwarded = request.headers.get('x-forwarded-for');
+    const remoteAddress =
+      forwarded?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
+    const result = await handleCore({
+      method: request.method,
+      pathname: pathnameOverride ?? new URL(request.url).pathname,
+      getHeader: (name) => request.headers.get(name) ?? undefined,
+      remoteAddress,
+      readRawBody: () => readWebBody(request),
+    });
+    if (result.body === null) {
+      return new Response(null, { status: result.status, headers: result.headers });
+    }
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
+      headers: { 'Content-Type': 'application/json', ...result.headers },
+    });
   };
 }
 

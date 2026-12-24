@@ -5,6 +5,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   buildGeminiRequest,
   createHandler,
+  createWebHandler,
   extractGeminiText,
   loadConfig,
   validateBody,
@@ -274,4 +275,77 @@ test('prunes idle rate-limit entries so memory stays bounded', async () => {
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test('createWebHandler serves Vercel-style /healthz, /describe, CORS preflight, and auth errors', async () => {
+  const calls = [];
+  const config = {
+    ...loadConfig({}),
+    geminiApiKey: 'server-gemini-secret',
+    firebaseProjectId: PROJECT,
+    allowedOrigins: ['https://app.example'],
+  };
+  const deps = {
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      return okUpstream();
+    },
+    getCerts,
+  };
+  const healthHandler = createWebHandler(config, deps, '/healthz');
+  const describeHandler = createWebHandler(config, deps, '/describe');
+
+  const health = await healthHandler(new Request('https://proxy.vercel.app/api/healthz'));
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { ok: true });
+
+  const preflight = await describeHandler(
+    new Request('https://proxy.vercel.app/api/describe', {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://app.example' },
+    }),
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.example');
+
+  const wrongMethod = await describeHandler(new Request('https://proxy.vercel.app/api/describe'));
+  assert.equal(wrongMethod.status, 404);
+
+  const unauth = await describeHandler(
+    new Request('https://proxy.vercel.app/api/describe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(goodBody()),
+    }),
+  );
+  assert.equal(unauth.status, 401);
+  assert.equal(calls.length, 0);
+
+  const ok = await describeHandler(
+    new Request('https://proxy.vercel.app/api/describe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${makeToken()}`,
+        Origin: 'https://app.example',
+      },
+      body: JSON.stringify(goodBody()),
+    }),
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://app.example');
+  const json = await ok.json();
+  assert.equal(json.choices[0].message.content, '{"description":"A desk.","items":["desk"]}');
+  assert.equal(calls.length, 1);
+
+  const oversized = new Request('https://proxy.vercel.app/api/describe', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeToken()}`,
+    },
+    body: new Uint8Array(8 * 1024 * 1024 + 1),
+  });
+  const tooLarge = await describeHandler(oversized);
+  assert.equal(tooLarge.status, 413);
 });
