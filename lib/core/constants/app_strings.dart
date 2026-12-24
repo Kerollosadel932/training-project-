@@ -7,14 +7,32 @@ class AppStrings {
   static const String path = 'Path';
   static const String welcomeTo = 'Welcome to ';
   static const String createAccount = 'Create your account';
+  static const String createAccountSubtitle = 'Sign up for your GuidePath account';
+  static const String signInSubtitle = 'Sign in to your GuidePath account';
   static const String login = 'Login';
+  static const String logIn = 'Log In';
   static const String register = 'Register';
   static const String fullName = 'Full name';
+  static const String fullNameHint = 'Jane Doe';
   static const String email = 'Email';
+  static const String emailAddress = 'Email Address';
+  static const String emailHint = 'name@example.com';
   static const String password = 'Password';
+  static const String passwordHint = '••••••••••••';
+  static const String rememberMe = 'Remember me';
   static const String forgotPassword = 'Forgot password?';
   static const String sendResetLink = 'Send reset link';
   static const String or = 'or';
+  static const String orContinueWith = 'or continue with';
+  static const String continueWithGoogle = 'Continue with Google';
+  static const String newToGuidePath = 'New to GuidePath? ';
+  static const String createAnAccount = 'Create an account';
+  static const String alreadyHaveAccount = 'Already have an account? ';
+  static const String voiceGuidanceAvailable = 'Voice Guidance available';
+  static const String authVoiceGuidanceMessage =
+      'Welcome to GuidePath. Enter your email address and password, then tap Log In. You can also choose Continue with Google, or switch to the Register tab to create a new account.';
+  static const String authRegisterVoiceGuidanceMessage =
+      'Create your GuidePath account. Enter your full name, email address, and password, then tap Register. You can also choose Continue with Google.';
   static const String resetLinkSent = 'Reset link sent to your email';
   static const String welcomeBack = 'Welcome back!';
   static const String accountCreated = 'Account created, please login';

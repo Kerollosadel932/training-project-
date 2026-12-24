@@ -5,11 +5,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/auth_user.dart';
 
 class AuthResult {
-  const AuthResult({required this.success, this.user, this.message});
+  const AuthResult({
+    required this.success,
+    this.user,
+    this.message,
+    this.cancelled = false,
+  });
 
   final bool success;
   final AuthUser? user;
   final String? message;
+  final bool cancelled;
 }
 
 abstract class AuthService {
@@ -24,6 +30,7 @@ abstract class AuthService {
     required String password,
   });
   Future<AuthResult> sendResetLink({required String email});
+  Future<AuthResult> signInWithGoogle();
   Future<void> logout();
 }
 
@@ -130,6 +137,15 @@ class AuthRepository implements AuthService {
   Future<AuthResult> sendResetLink({required String email}) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     return const AuthResult(success: true);
+  }
+
+  @override
+  Future<AuthResult> signInWithGoogle() async {
+    return const AuthResult(
+      success: false,
+      message:
+          'Google sign-in is not configured for this local build. Please use email and password.',
+    );
   }
 
   @override

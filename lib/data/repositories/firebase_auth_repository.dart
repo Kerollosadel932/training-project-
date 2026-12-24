@@ -1,23 +1,39 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../models/auth_user.dart';
 import 'auth_repository.dart';
 
-/// Production [AuthService] backed by Firebase Authentication (Email/Password)
-/// and Cloud Firestore (`users/{uid}` basic profile).
+/// Production [AuthService] backed by Firebase Authentication (Email/Password
+/// and Google Sign-In) and Cloud Firestore (`users/{uid}` basic profile).
 class FirebaseAuthRepository implements AuthService {
   FirebaseAuthRepository({
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
+    GoogleSignIn? googleSignIn,
   })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+        _firestore = firestore ?? FirebaseFirestore.instance,
+        _googleSignIn = googleSignIn;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+  final GoogleSignIn? _googleSignIn;
+  bool _googleSignInInitialized = false;
 
   static const String _usersCollection = 'users';
+  static const int _maxNameLength = 120;
+  static const int _maxEmailLength = 254;
+
+  GoogleSignIn get _resolvedGoogleSignIn =>
+      _googleSignIn ?? GoogleSignIn.instance;
+
+  Future<void> _ensureGoogleSignInInitialized() async {
+    if (_googleSignInInitialized) return;
+    await _resolvedGoogleSignIn.initialize();
+    _googleSignInInitialized = true;
+  }
 
   @override
   Stream<AuthUser?> get authStateChanges =>
@@ -195,8 +211,137 @@ class FirebaseAuthRepository implements AuthService {
   }
 
   @override
+  Future<AuthResult> signInWithGoogle() async {
+    try {
+      final UserCredential credential;
+      if (kIsWeb) {
+        final GoogleAuthProvider provider = GoogleAuthProvider();
+        credential = await _auth.signInWithPopup(provider);
+      } else {
+        await _ensureGoogleSignInInitialized();
+        final GoogleSignInAccount account =
+            await _resolvedGoogleSignIn.authenticate();
+        final String? idToken = account.authentication.idToken;
+        if (idToken == null || idToken.isEmpty) {
+          return const AuthResult(
+            success: false,
+            message: 'Unable to verify your Google account. Please try again.',
+          );
+        }
+        final OAuthCredential oauthCredential =
+            GoogleAuthProvider.credential(idToken: idToken);
+        credential = await _auth.signInWithCredential(oauthCredential);
+      }
+
+      final User? user = credential.user;
+      if (user == null) {
+        return const AuthResult(
+          success: false,
+          message: 'Unable to sign in with Google. Please try again.',
+        );
+      }
+
+      final String normalizedEmail = (user.email ?? '').trim().toLowerCase();
+      final String displayName = (user.displayName ?? '').trim();
+      final String resolvedName =
+          displayName.isNotEmpty ? displayName : _fallbackName(normalizedEmail);
+
+      await _syncGoogleUserProfile(
+        uid: user.uid,
+        name: resolvedName,
+        email: normalizedEmail,
+      );
+
+      return AuthResult(
+        success: true,
+        user: AuthUser(
+          id: user.uid,
+          name: resolvedName,
+          email: normalizedEmail,
+        ),
+      );
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return const AuthResult(success: false, cancelled: true);
+      }
+      debugPrint('GoogleSignInException [${e.code}]: ${e.description}');
+      return const AuthResult(
+        success: false,
+        message: 'Could not sign in with Google right now. Please try again.',
+      );
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'popup-closed-by-user' ||
+          e.code == 'cancelled-popup-request') {
+        return const AuthResult(success: false, cancelled: true);
+      }
+      return AuthResult(
+        success: false,
+        message: mapAuthErrorMessage(e),
+      );
+    } catch (e) {
+      debugPrint('Google sign-in failed: $e');
+      return const AuthResult(
+        success: false,
+        message: 'Could not sign in with Google right now. Please try again.',
+      );
+    }
+  }
+
+  /// Ensures `users/{uid}` exists for Google sign-in users without failing
+  /// authentication if Firestore is temporarily unreachable.
+  Future<void> _syncGoogleUserProfile({
+    required String uid,
+    required String name,
+    required String email,
+  }) async {
+    final String boundedName = name.length > _maxNameLength
+        ? name.substring(0, _maxNameLength)
+        : name;
+    final String boundedEmail = email.length > _maxEmailLength
+        ? email.substring(0, _maxEmailLength)
+        : email;
+
+    try {
+      final DocumentReference<Map<String, dynamic>> docRef =
+          _firestore.collection(_usersCollection).doc(uid);
+      final DocumentSnapshot<Map<String, dynamic>> existing =
+          await docRef.get();
+      final Map<String, dynamic> existingData =
+          existing.data() ?? const <String, dynamic>{};
+
+      final Map<String, dynamic> update = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (!existing.exists) {
+        update['createdAt'] = FieldValue.serverTimestamp();
+      }
+      if ((existingData['name'] as String? ?? '').trim().isEmpty &&
+          boundedName.isNotEmpty) {
+        update['name'] = boundedName;
+      }
+      if ((existingData['email'] as String? ?? '').trim().isEmpty &&
+          boundedEmail.isNotEmpty) {
+        update['email'] = boundedEmail;
+      }
+
+      await docRef.set(update, SetOptions(merge: true));
+    } on FirebaseException catch (e) {
+      debugPrint('Firestore Google profile sync failed [${e.code}]: ${e.message}');
+    } catch (e) {
+      debugPrint('Firestore Google profile sync failed: $e');
+    }
+  }
+
+  @override
   Future<void> logout() async {
     await _auth.signOut();
+    if (!kIsWeb && _googleSignInInitialized) {
+      try {
+        await _resolvedGoogleSignIn.signOut();
+      } catch (e) {
+        debugPrint('GoogleSignIn signOut warning: $e');
+      }
+    }
   }
 
   /// Maps Firebase Auth error codes to clear, accessible messages.
@@ -220,6 +365,12 @@ class FirebaseAuthRepository implements AuthService {
         return 'No internet connection. Please check your network and try again.';
       case 'operation-not-allowed':
         return 'Email and password sign-in is not enabled.';
+      case 'account-exists-with-different-credential':
+        return 'An account already exists with this email using a different sign-in method.';
+      case 'popup-blocked':
+        return 'Sign-in popup was blocked by your browser. Please allow popups and try again.';
+      case 'unauthorized-domain':
+        return 'This domain is not authorized for Google sign-in.';
       default:
         return 'Authentication failed. Please try again.';
     }

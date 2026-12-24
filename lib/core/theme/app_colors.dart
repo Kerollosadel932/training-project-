@@ -39,5 +39,4 @@ class AppColors {
   static const Color highContrastBlue = Color(0xFF0027A8);
   static const Color error = Color(0xFFD32F2F);
   static const Color google = Color(0xFFEA4335);
-  static const Color facebook = Color(0xFF1877F2);
 }

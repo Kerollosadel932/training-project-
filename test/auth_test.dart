@@ -15,6 +15,7 @@ import 'package:guidepath/screens/auth/forgot_password_screen.dart';
 import 'package:guidepath/screens/home/home_screen.dart';
 import 'package:guidepath/services/tts_service.dart';
 import 'package:guidepath/widgets/app_text_field.dart';
+import 'package:guidepath/widgets/google_logo.dart';
 import 'package:settings_screen/main.dart' show AppSettings;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'helpers/fake_document_repository.dart';
@@ -24,12 +25,19 @@ class _FakeAuthService implements AuthService {
   _FakeAuthService({
     this.resetResult = const AuthResult(success: true),
     this.registerResult = const AuthResult(success: true),
+    this.googleResult = const AuthResult(
+      success: false,
+      message:
+          'Google sign-in is not configured for this local build. Please use email and password.',
+    ),
   });
 
   AuthUser? currentUser;
   AuthResult resetResult;
   AuthResult registerResult;
+  AuthResult googleResult;
   String? lastResetEmail;
+  int googleSignInCalls = 0;
 
   @override
   Stream<AuthUser?> get authStateChanges =>
@@ -69,6 +77,15 @@ class _FakeAuthService implements AuthService {
   Future<AuthResult> sendResetLink({required String email}) async {
     lastResetEmail = email;
     return resetResult;
+  }
+
+  @override
+  Future<AuthResult> signInWithGoogle() async {
+    googleSignInCalls++;
+    if (googleResult.success && googleResult.user != null) {
+      currentUser = googleResult.user;
+    }
+    return googleResult;
   }
 
   @override
@@ -133,6 +150,24 @@ void main() {
           FirebaseAuthException(code: 'user-disabled'),
         ),
         'This account has been disabled. Please contact support.',
+      );
+      expect(
+        FirebaseAuthRepository.mapAuthErrorMessage(
+          FirebaseAuthException(code: 'account-exists-with-different-credential'),
+        ),
+        'An account already exists with this email using a different sign-in method.',
+      );
+      expect(
+        FirebaseAuthRepository.mapAuthErrorMessage(
+          FirebaseAuthException(code: 'popup-blocked'),
+        ),
+        'Sign-in popup was blocked by your browser. Please allow popups and try again.',
+      );
+      expect(
+        FirebaseAuthRepository.mapAuthErrorMessage(
+          FirebaseAuthException(code: 'unauthorized-domain'),
+        ),
+        'This domain is not authorized for Google sign-in.',
       );
       expect(
         FirebaseAuthRepository.mapAuthErrorMessage(
@@ -321,7 +356,7 @@ void main() {
       );
       await tester.enterText(
         find.descendant(
-          of: find.widgetWithText(AppTextField, AppStrings.email),
+          of: find.widgetWithText(AppTextField, AppStrings.emailAddress),
           matching: find.byType(TextFormField),
         ),
         'mina@example.com',
@@ -334,14 +369,190 @@ void main() {
         'password123',
       );
 
-      await tester
-          .tap(find.widgetWithText(ElevatedButton, AppStrings.register));
+      final Finder registerButton =
+          find.widgetWithText(ElevatedButton, AppStrings.register);
+      await tester.ensureVisible(registerButton);
+      await tester.tap(registerButton);
       await tester.pumpAndSettle();
 
       expect(
         find.text('An account with this email already exists.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('AuthScreen social sign-in', () {
+    testWidgets(
+        'shows only Continue with Google button on Login and Register tabs and handles error',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      final fakeAuth = _FakeAuthService(
+        googleResult: const AuthResult(
+          success: false,
+          message: 'Could not sign in with Google right now. Please try again.',
+        ),
+      );
+      final services = AppServices(
+        tts: TtsService(settings: settings),
+        auth: fakeAuth,
+        documentRepository: FakeDocumentRepository(),
+        emergencyRepository: FakeEmergencyRepository(),
+        settings: settings,
+      );
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: const MaterialApp(
+            home: AuthScreen(),
+          ),
+        ),
+      );
+
+      for (final String tab in [AppStrings.logIn, AppStrings.register]) {
+        await tester.tap(find.text(tab).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text(AppStrings.continueWithGoogle), findsOneWidget);
+        expect(find.byType(GoogleLogo), findsOneWidget);
+        expect(find.byIcon(Icons.g_mobiledata), findsNothing);
+        expect(find.byIcon(Icons.facebook), findsNothing);
+        expect(find.byIcon(Icons.apple), findsNothing);
+        expect(find.byTooltip('Sign in with Facebook'), findsNothing);
+        expect(find.byTooltip('Sign in with Apple'), findsNothing);
+      }
+
+      await tester.ensureVisible(find.text(AppStrings.continueWithGoogle));
+      await tester.tap(find.text(AppStrings.continueWithGoogle));
+      await tester.pumpAndSettle();
+
+      expect(fakeAuth.googleSignInCalls, 1);
+      expect(
+        find.text('Could not sign in with Google right now. Please try again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cancelling Google sign-in stays on AuthScreen without error', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      final fakeAuth = _FakeAuthService(
+        googleResult: const AuthResult(success: false, cancelled: true),
+      );
+      final services = AppServices(
+        tts: TtsService(settings: settings),
+        auth: fakeAuth,
+        documentRepository: FakeDocumentRepository(),
+        emergencyRepository: FakeEmergencyRepository(),
+        settings: settings,
+      );
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: const MaterialApp(
+            home: AuthScreen(),
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text(AppStrings.continueWithGoogle));
+      await tester.tap(find.text(AppStrings.continueWithGoogle));
+      await tester.pumpAndSettle();
+
+      expect(fakeAuth.googleSignInCalls, 1);
+      expect(find.byType(AuthScreen), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('successful Google sign-in navigates to HomeScreen', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      const googleUser = AuthUser(
+        id: 'google-uid-1',
+        name: 'Google User',
+        email: 'user@gmail.com',
+      );
+      final fakeAuth = _FakeAuthService(
+        googleResult: const AuthResult(success: true, user: googleUser),
+      );
+      final services = AppServices(
+        tts: TtsService(settings: settings),
+        auth: fakeAuth,
+        documentRepository: FakeDocumentRepository(),
+        emergencyRepository: FakeEmergencyRepository(),
+        settings: settings,
+      );
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: MaterialApp(
+            home: const AuthScreen(),
+            routes: {
+              AppRoutes.home: (_) => const HomeScreen(),
+            },
+          ),
+        ),
+      );
+
+      await tester.ensureVisible(find.text(AppStrings.continueWithGoogle));
+      await tester.tap(find.text(AppStrings.continueWithGoogle));
+      await tester.pumpAndSettle();
+
+      expect(fakeAuth.googleSignInCalls, 1);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text(AppStrings.welcomeBack), findsOneWidget);
+    });
+
+    testWidgets(
+        'renders redesigned header, remember me, switch link, and voice guidance',
+        (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final settings = AppSettings(prefs);
+      final services = AppServices(
+        tts: TtsService(settings: settings),
+        auth: _FakeAuthService(),
+        documentRepository: FakeDocumentRepository(),
+        emergencyRepository: FakeEmergencyRepository(),
+        settings: settings,
+      );
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: const MaterialApp(
+            home: AuthScreen(),
+          ),
+        ),
+      );
+
+      expect(find.text('Welcome Back'), findsNothing);
+      expect(find.text(AppStrings.signInSubtitle), findsOneWidget);
+      expect(find.text(AppStrings.orContinueWith), findsOneWidget);
+      expect(find.text(AppStrings.rememberMe), findsOneWidget);
+      expect(find.text(AppStrings.voiceGuidanceAvailable), findsOneWidget);
+      expect(find.text(AppStrings.createAnAccount), findsOneWidget);
+
+      await tester.ensureVisible(find.text(AppStrings.createAnAccount));
+      await tester.tap(find.text(AppStrings.createAnAccount));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create Account'), findsNothing);
+      expect(find.text(AppStrings.createAccountSubtitle), findsOneWidget);
+      expect(find.widgetWithText(AppTextField, AppStrings.fullName),
+          findsOneWidget);
+      expect(find.text(AppStrings.rememberMe), findsNothing);
     });
   });
 }
@@ -382,6 +593,9 @@ class _StreamingAuthAdapter implements AuthService {
   @override
   Future<AuthResult> sendResetLink({required String email}) =>
       delegate.sendResetLink(email: email);
+
+  @override
+  Future<AuthResult> signInWithGoogle() => delegate.signInWithGoogle();
 
   @override
   Future<void> logout() => delegate.logout();

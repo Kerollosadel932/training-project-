@@ -90,6 +90,9 @@ class _ControlledAuthService implements AuthService {
       AuthResult(success: false);
 
   @override
+  Future<AuthResult> signInWithGoogle() async => AuthResult(success: false);
+
+  @override
   Future<void> logout() async => signOut();
 }
 
@@ -140,7 +143,7 @@ Future<void> _loginToHome(WidgetTester tester, AppServices services) async {
 
   await tester.enterText(
     find.descendant(
-      of: find.widgetWithText(AppTextField, AppStrings.email),
+      of: find.widgetWithText(AppTextField, AppStrings.emailAddress),
       matching: find.byType(TextFormField),
     ),
     'user@example.com',
@@ -152,7 +155,10 @@ Future<void> _loginToHome(WidgetTester tester, AppServices services) async {
     ),
     'password123',
   );
-  await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
+  final Finder submitButton =
+      find.widgetWithText(ElevatedButton, AppStrings.logIn);
+  await tester.ensureVisible(submitButton);
+  await tester.tap(submitButton);
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
   await tester.pump(const Duration(seconds: 5));
@@ -207,7 +213,7 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.byType(AuthScreen), findsOneWidget);
-    expect(find.text('Login'), findsWidgets);
+    expect(find.text(AppStrings.logIn), findsWidgets);
     expect(find.byType(HomeScreen), findsNothing);
   });
 
@@ -1288,7 +1294,7 @@ void main() {
 
         await tester.enterText(
           find.descendant(
-            of: find.widgetWithText(AppTextField, AppStrings.email),
+            of: find.widgetWithText(AppTextField, AppStrings.emailAddress),
             matching: find.byType(TextFormField),
           ),
           'user@example.com',
@@ -1300,7 +1306,10 @@ void main() {
           ),
           'password123',
         );
-        await tester.tap(find.widgetWithText(ElevatedButton, AppStrings.login));
+        final Finder submitButton =
+            find.widgetWithText(ElevatedButton, AppStrings.logIn);
+        await tester.ensureVisible(submitButton);
+        await tester.tap(submitButton);
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 5));
